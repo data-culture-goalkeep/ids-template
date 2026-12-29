@@ -1,10 +1,40 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  columnFilteringFeature, createColumnHelper, createFilteredRowModel, createSortedRowModel, filterFn_equalsString, filterFn_includesString,
+  functionalUpdate, rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable,
+  type ColumnFiltersState, type SortingState,
+} from '@tanstack/react-table'
+import { ArrowDown, ArrowUp, ArrowUpDown, SquarePen, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../lib/data'
 import { useLang } from '../lib/lang'
 import { useT } from '../lib/i18n'
-import { EditIcon, Input, Notice, Select, StatusBadge } from '../components/ui'
+import { Input, Notice, Select, StatusBadge } from '../components/ui'
+
+/** One flat row per enrollment, so every column sorts and filters on a plain value. */
+type Row = { id: string; personId: string; name: string; externalId: string; gender: string; siteId: string; school: string; grade: string; enrolledOn: string; status: string }
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
+  columnFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns: { includesString: filterFn_includesString, equalsString: filterFn_equalsString },
+})
+const helper = createColumnHelper<typeof features, Row>()
+const columns = helper.columns([
+  helper.accessor('name', { sortFn: 'text', filterFn: 'includesString' }),
+  helper.accessor('externalId', { sortFn: 'alphanumeric', filterFn: 'includesString' }),
+  helper.accessor('gender', { sortFn: 'text', filterFn: 'equalsString' }),
+  helper.accessor('siteId', { sortFn: (a, b) => a.original.school.localeCompare(b.original.school), filterFn: 'equalsString' }),
+  helper.accessor('grade', { sortFn: 'alphanumeric', filterFn: 'equalsString' }),
+  helper.accessor('enrolledOn', { sortFn: 'text', sortUndefined: 'last' }),
+  helper.accessor('status', { sortFn: 'text', filterFn: 'equalsString' }),
+])
+const HEAD: Record<string, string> = { name: 'col.name', externalId: 'col.id', gender: 'col.gender', siteId: 'col.school', grade: 'col.grade', enrolledOn: 'col.enrolled', status: 'col.status' }
+const EMPTY: Row[] = []
 
 export function Participants() {
   const { appUser } = useSession()
@@ -15,17 +45,35 @@ export function Participants() {
   const year = yearId || setup.data?.currentYear?.id || ''
   const rows = useEnrollments(appUser?.client_id, year)
   const av = useAllowedValues(['gender', 'enrollment_status'], lang)
-  const [q, setQ] = useState(''), [site, setSite] = useState(''), [grade, setGrade] = useState(''), [status, setStatus] = useState('')
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'enrolledOn', desc: true }])
+  const [filters, setFilters] = useState<ColumnFiltersState>([])
 
   const siteName = useMemo(() => new Map((setup.data?.sites ?? []).map(s => [s.id, s.name])), [setup.data])
-  const list = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return (rows.data ?? []).filter(r =>
-      (!needle || (r.person.person_pii?.full_name ?? '').toLowerCase().includes(needle) || (r.person.external_id ?? '').toLowerCase().includes(needle)) &&
-      (!site || r.person.site_id === site) && (!grade || r.grade === grade) && (!status || r.status === status))
-  }, [rows.data, q, site, grade, status])
-  const grades = [...new Set((rows.data ?? []).map(r => r.grade).filter(Boolean) as string[])].sort()
-  const active = (rows.data ?? []).filter(r => r.status === 'active').length
+  const data = useMemo(() => rows.data ? rows.data.map((r): Row => ({
+    id: r.id, personId: r.person.id, name: r.person.person_pii?.full_name ?? '', externalId: r.person.external_id ?? '', gender: r.person.gender ?? '',
+    siteId: r.person.site_id ?? '', school: siteName.get(r.person.site_id ?? '') ?? '', grade: r.grade ?? '', enrolledOn: r.enrolled_on ?? '', status: r.status,
+  })) : EMPTY, [rows.data, siteName])
+
+  const table = useTable({
+    features, columns, data,
+    state: { sorting, columnFilters: filters },
+    onSortingChange: u => setSorting(s => functionalUpdate(u, s)),
+    onColumnFiltersChange: u => setFilters(f => functionalUpdate(u, f)),
+  })
+  const list = table.getRowModel().rows.map(r => r.original)
+
+  const filterOf = (id: string) => (filters.find(f => f.id === id)?.value as string | undefined) ?? ''
+  const setFilter = (id: string, value: string) => setFilters(f => [...f.filter(x => x.id !== id), ...(value ? [{ id, value }] : [])])
+  const grades = useMemo(() => [...new Set(data.map(r => r.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data])
+  const active = data.filter(r => r.status === 'active').length
+
+  const filterControl = (id: string) => {
+    const label = t('list.filterBy', { col: t(HEAD[id]) })
+    if (id === 'name' || id === 'externalId') return <Input aria-label={label} placeholder={t('list.filter')} className="min-h-9 text-[14px] font-normal" value={filterOf(id)} onChange={e => setFilter(id, e.target.value)} />
+    const options = id === 'gender' ? av.options('gender') : id === 'status' ? av.options('enrollment_status')
+      : id === 'siteId' ? (setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name })) : id === 'grade' ? grades.map(g => ({ value: g, label: g })) : null
+    return options && <Select aria-label={label} density="sm" className="font-normal" placeholder={t('list.all')} options={options} value={filterOf(id)} onChange={e => setFilter(id, e.target.value)} />
+  }
 
   if (setup.error || rows.error) return <Notice kind="error">{t('list.loadError', { msg: (setup.error ?? rows.error)?.message ?? '' })}</Notice>
 
@@ -34,39 +82,44 @@ export function Participants() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t('list.title')}</h1>
-          <p className="text-ink-soft">{rows.isLoading ? t('common.loading') : t('list.count', { active, total: rows.data?.length ?? 0 })}</p>
+          <p className="text-ink-soft">{rows.isLoading ? t('common.loading') : t('list.count', { active, total: data.length })}</p>
         </div>
-        <label className="text-sm">
+        <label className="w-44 text-sm">
           <span className="mb-1 block font-medium">{t('list.year')}</span>
           <Select value={year} onChange={e => setYearId(e.target.value)} options={(setup.data?.years ?? []).map(y => ({ value: y.id, label: y.name }))} />
         </label>
       </div>
 
-      <div className="grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-4">
-        <label className="sm:col-span-1"><span className="sr-only">{t('list.search')}</span>
-          <Input type="search" placeholder={t('list.search')} value={q} onChange={e => setQ(e.target.value)} /></label>
-        <label><span className="sr-only">{t('f.site')}</span>
-          <Select value={site} onChange={e => setSite(e.target.value)} placeholder={t('list.allSchools')} options={(setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name }))} /></label>
-        <label><span className="sr-only">{t('col.grade')}</span>
-          <Select value={grade} onChange={e => setGrade(e.target.value)} placeholder={t('list.allGrades')} options={grades.map(g => ({ value: g, label: t('common.grade', { g }) }))} /></label>
-        <label><span className="sr-only">{t('col.status')}</span>
-          <Select value={status} onChange={e => setStatus(e.target.value)} placeholder={t('list.anyStatus')} options={av.options('enrollment_status')} /></label>
+      {/* Phones: filters above the cards. Laptops: sort and filter from the column headers. */}
+      <div className="grid gap-2 rounded-lg border border-line bg-white p-3 sm:hidden">
+        <Input type="search" aria-label={t('list.search')} placeholder={t('list.search')} value={filterOf('name')} onChange={e => setFilter('name', e.target.value)} />
+        <Select aria-label={t('f.site')} placeholder={t('list.allSchools')} options={(setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name }))} value={filterOf('siteId')} onChange={e => setFilter('siteId', e.target.value)} />
+        <div className="grid grid-cols-2 gap-2">
+          <Select aria-label={t('col.grade')} placeholder={t('list.allGrades')} options={grades.map(g => ({ value: g, label: t('common.grade', { g }) }))} value={filterOf('grade')} onChange={e => setFilter('grade', e.target.value)} />
+          <Select aria-label={t('col.status')} placeholder={t('list.anyStatus')} options={av.options('enrollment_status')} value={filterOf('status')} onChange={e => setFilter('status', e.target.value)} />
+        </div>
       </div>
+
+      {filters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-[14px]">
+          <span className="text-ink-soft">{t('list.shown', { n: list.length, total: data.length })}</span>
+          <button onClick={() => setFilters([])} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-medium text-forest hover:bg-white"><X className="size-4" aria-hidden />{t('list.clear')}</button>
+        </div>
+      )}
 
       {!rows.isLoading && list.length === 0 && (
         <Notice>{t('list.none')} <Link to="/enroll" className="font-semibold underline">{t('nav.enroll')}</Link> {t('list.noneAction')}</Notice>
       )}
 
-      {/* Phones: one card per person. Laptops: a table. */}
       <ul className="space-y-2 sm:hidden">
         {list.slice(0, 200).map(r => (
           <li key={r.id}>
-            <Link to={`/participant/${r.person.id}`} className="block rounded-lg border border-line bg-white p-3">
+            <Link to={`/participant/${r.personId}`} className="block rounded-lg border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold">{r.person.person_pii?.full_name ?? t('common.unnamed')}</span>
-                <span className="flex items-center gap-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /><span className="text-forest" aria-hidden><EditIcon /></span></span>
+                <span className="font-semibold">{r.name || t('common.unnamed')}</span>
+                <span className="flex items-center gap-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /><SquarePen aria-hidden className="size-[18px] text-forest" /></span>
               </div>
-              <p className="mt-1 text-[13px] text-ink-soft">{r.person.external_id ?? t('list.noId')} · {t('common.grade', { g: r.grade ?? '' })} · {siteName.get(r.person.site_id ?? '') ?? ''}</p>
+              <p className="mt-1 text-[13px] text-ink-soft">{r.externalId || t('list.noId')} · {t('common.grade', { g: r.grade })} · {r.school}</p>
             </Link>
           </li>
         ))}
@@ -75,22 +128,39 @@ export function Participants() {
       <div className="hidden overflow-x-auto rounded-lg border border-line bg-white sm:block">
         <table className="w-full text-left text-[15px]">
           <thead className="border-b border-line text-[13px] text-ink-soft">
-            <tr>{(['col.name', 'col.id', 'col.gender', 'col.school', 'col.grade', 'col.enrolled', 'col.status'] as const).map(k => <th key={k} className="px-3 py-2 font-medium">{t(k)}</th>)}
-              <th className="px-3 py-2 text-right font-medium">{t('common.edit')}</th></tr>
+            <tr>
+              {table.getHeaderGroups()[0].headers.map(h => {
+                const dir = h.column.getIsSorted()
+                const Icon = dir === 'asc' ? ArrowUp : dir === 'desc' ? ArrowDown : ArrowUpDown
+                return (
+                  <th key={h.id} scope="col" aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'} className="px-2 pt-2 align-bottom font-medium">
+                    <button onClick={h.column.getToggleSortingHandler()} className="inline-flex min-h-9 items-center gap-1 rounded-md px-1 hover:bg-paper hover:text-ink"
+                      aria-label={t('list.sortBy', { col: t(HEAD[h.id]) })}>
+                      {t(HEAD[h.id])}<Icon aria-hidden className={`size-3.5 ${dir ? 'text-forest' : 'opacity-50'}`} />
+                    </button>
+                  </th>
+                )
+              })}
+              <th scope="col" className="px-2 pt-2 text-center align-bottom font-medium"><span className="inline-flex min-h-9 items-center">{t('common.edit')}</span></th>
+            </tr>
+            <tr>
+              {table.getHeaderGroups()[0].headers.map(h => <th key={h.id} className="px-2 pb-2 pt-1 font-normal">{filterControl(h.id)}</th>)}
+              <th />
+            </tr>
           </thead>
           <tbody>
             {list.slice(0, 500).map(r => (
               <tr key={r.id} className="border-b border-line last:border-0 hover:bg-paper">
-                <td className="px-3 py-2"><Link to={`/participant/${r.person.id}`} className="font-medium text-forest underline-offset-2 hover:underline">{r.person.person_pii?.full_name ?? t('common.unnamed')}</Link></td>
-                <td className="px-3 py-2 tabular-nums text-ink-soft">{r.person.external_id ?? '—'}</td>
-                <td className="px-3 py-2">{av.label('gender', r.person.gender)}</td>
-                <td className="px-3 py-2">{siteName.get(r.person.site_id ?? '') ?? '—'}</td>
+                <td className="px-3 py-2"><Link to={`/participant/${r.personId}`} className="font-medium text-forest underline-offset-2 hover:underline">{r.name || t('common.unnamed')}</Link></td>
+                <td className="px-3 py-2 tabular-nums text-ink-soft">{r.externalId || '—'}</td>
+                <td className="px-3 py-2">{av.label('gender', r.gender)}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.school || '—'}</td>
                 <td className="px-3 py-2 tabular-nums">{r.grade}</td>
-                <td className="px-3 py-2 tabular-nums">{fmtDate(r.enrolled_on)}</td>
-                <td className="px-3 py-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /></td>
-                <td className="px-1 py-1 text-right">
-                  <Link to={`/participant/${r.person.id}`} aria-label={t('common.editPerson', { name: r.person.person_pii?.full_name ?? t('common.unnamed') })} title={t('common.edit')}
-                    className="inline-flex size-11 items-center justify-center rounded-md text-forest hover:bg-paper"><EditIcon /></Link>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{fmtDate(r.enrolledOn || null)}</td>
+                <td className="whitespace-nowrap px-3 py-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /></td>
+                <td className="px-1 py-1 text-center">
+                  <Link to={`/participant/${r.personId}`} aria-label={t('common.editPerson', { name: r.name || t('common.unnamed') })} title={t('common.edit')}
+                    className="inline-flex size-10 items-center justify-center rounded-md text-forest hover:bg-forest/10"><SquarePen aria-hidden className="size-[18px]" /></Link>
                 </td>
               </tr>
             ))}

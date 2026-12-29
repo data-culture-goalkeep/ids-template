@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n'
 import { OFFLINE } from '../lib/powersync'
 import { SyncStatus } from '../components/SyncStatus'
 import { track } from '../lib/analytics'
+import { Select } from '../components/ui'
 
 export function Layout() {
   const { appUser, signOut } = useSession()
@@ -23,9 +24,7 @@ export function Layout() {
           </div>
           <label className="text-[13px] text-white/80">
             <span className="sr-only">{t('app.language')}</span>
-            <select value={lang} onChange={e => { setLang(e.target.value as Lang); track('language_changed', { to: e.target.value }) }} className="min-h-9 rounded bg-forest-dark px-2 text-white">
-              {LANGS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
-            </select>
+            <Select tone="dark" density="sm" value={lang} options={LANGS} onChange={e => { setLang(e.target.value as Lang); track('language_changed', { to: e.target.value }) }} />
           </label>
           <button onClick={signOut} className="min-h-9 text-[13px] text-white/80 underline-offset-2 hover:underline">{t('app.signOut', { name: appUser?.display_name ?? '' })}</button>
         </div>

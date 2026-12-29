@@ -1,11 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ChevronDown } from 'lucide-react'
 import type { Option } from '../lib/data'
-
-/** Pencil icon for edit links; decorative, so the link carries the label. */
-export function EditIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-}
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -34,12 +29,23 @@ const control = 'block w-full min-h-11 rounded-md border border-line bg-white px
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>((p, ref) =>
   <input ref={ref} {...p} className={cx(control, p.className)} />)
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { options: Option[]; placeholder?: string }>(
-  ({ options, placeholder, ...p }, ref) => (
-    <select ref={ref} {...p} className={cx(control, p.className)}>
-      {placeholder !== undefined && <option value="">{placeholder}</option>}
-      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+/**
+ * Dropdown in the style of shadcn/ui's Native Select: the phone's own picker (best on Android and with screen readers),
+ * with a chevron that sits inside the field. tone="dark" is for the green header.
+ */
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { options: Option[]; placeholder?: string; tone?: 'light' | 'dark'; density?: 'md' | 'sm' }>(
+  ({ options, placeholder, tone = 'light', density = 'md', className, ...p }, ref) => (
+    <div className={cx('relative', p.disabled && 'opacity-60', className)}>
+      <select ref={ref} {...p} className={cx(
+        'block w-full appearance-none rounded-md border pl-3 pr-9 text-[15px] outline-none transition-[color,box-shadow]',
+        'focus-visible:ring-[3px] aria-[invalid=true]:border-alert disabled:cursor-not-allowed',
+        density === 'sm' ? 'min-h-9 text-[14px]' : 'min-h-11',
+        tone === 'dark' ? 'border-white/25 bg-forest-dark text-white focus-visible:ring-marigold/60' : 'border-line bg-white text-ink focus-visible:border-forest focus-visible:ring-forest/20')}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <ChevronDown aria-hidden className={cx('pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2', tone === 'dark' ? 'text-white/80' : 'text-ink-soft')} />
+    </div>
   ))
 
 const tone: Record<string, string> = {
