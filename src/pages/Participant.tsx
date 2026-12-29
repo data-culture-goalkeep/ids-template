@@ -11,6 +11,7 @@ import { EnrollmentFields } from '../components/EnrollmentFields'
 import { Notice, StatusBadge } from '../components/ui'
 import { OFFLINE } from '../lib/powersync'
 import { loadParticipantLocal } from '../lib/local'
+import { useStatus } from '@powersync/react'
 
 async function loadParticipant(personId: string) {
   if (OFFLINE) return loadParticipantLocal(personId)
@@ -24,6 +25,12 @@ async function loadParticipant(personId: string) {
   return { person: person.data as any, rel: rel.data as any, enrollments: (enr.data ?? []) as any[] }
 }
 
+function useSynced() {
+  if (!OFFLINE) return true
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return useStatus().hasSynced ?? false
+}
+
 export function Participant() {
   const { personId = '' } = useParams()
   const [params] = useSearchParams()
@@ -35,9 +42,11 @@ export function Participant() {
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(params.get('saved'))
-  const q = useQuery({ queryKey: ['participant', personId], queryFn: () => loadParticipant(personId) })
+  // Re-read the device copy once the first download finishes, so a page opened mid-download fills in.
+  const synced = useSynced()
+  const q = useQuery({ queryKey: ['participant', personId, synced], queryFn: () => loadParticipant(personId) })
 
-  if (q.isLoading || setup.isLoading) return <p>{t('common.loading')}</p>
+  if (q.isPending || setup.isLoading) return <p>{t('common.loading')}</p>
   if (q.error) return <Notice kind="error">{t('person.loadError', { msg: q.error.message })}</Notice>
   if (!q.data?.person) return <Notice kind="error">{t('person.notFound')}</Notice>
   const { person, rel, enrollments } = q.data

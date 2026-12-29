@@ -18,7 +18,12 @@ import { OFFLINE } from './lib/powersync'
 
 initAnalytics()
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
+// In offline mode most lookups read the device copy, so they must run even with no connection.
+// TanStack Query otherwise pauses every query while offline.
+const qc = new QueryClient({ defaultOptions: {
+  queries: { retry: 1, refetchOnWindowFocus: false, networkMode: OFFLINE ? 'always' : 'online' },
+  mutations: { networkMode: OFFLINE ? 'always' : 'online' },
+} })
 
 function Gate() {
   const { session, appUser, loading, error, signOut } = useSession()
