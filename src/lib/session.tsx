@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ids, supabase } from './supabase'
-import { OFFLINE, clearSync, connectSync, db } from './powersync'
+import { OFFLINE, clearSync, connectSync } from './powersync'
 import { loadAppUserLocal } from './local'
 import { identifyUser, resetUser } from './analytics'
 
@@ -12,11 +12,10 @@ const SessionCtx = createContext<Ctx>({ session: null, appUser: null, loading: t
 async function loadAppUser(s: Session): Promise<AppUser | null> {
   // Links an invited user (matched by Google email) to this login on first sign-in; no-op afterwards.
   // Offline mode: works without a connection once this device has synced, using the on-device copy.
+  // Sign-in never waits for the download: online, the account comes from Supabase and syncing runs in the background.
   if (OFFLINE) {
-    if (navigator.onLine) await ids().rpc('claim_app_user')
-    await connectSync()
-    if (navigator.onLine) await db!.waitForFirstSync()
-    return loadAppUserLocal(s.user.id)
+    connectSync().catch(e => console.error('PowerSync could not start', e))
+    if (!navigator.onLine) return loadAppUserLocal(s.user.id)
   }
   await ids().rpc('claim_app_user')
   const { data: auth } = await supabase.auth.getUser()

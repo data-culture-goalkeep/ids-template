@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery } from '@powersync/react'
+import { useQuery, useStatus } from '@powersync/react'
 import { db } from './powersync'
 import type { Cohort, EnrollmentRow, Lang, Option, Period, Site } from './data'
 import type { EnrollmentForm, Existing } from './enrollment'
@@ -9,17 +9,19 @@ import type { EnrollmentForm, Existing } from './enrollment'
 type AllowedRow = { list_name: string; value: string; label_en: string; label_hi: string | null; label_ta: string | null; label_as: string | null }
 
 export function useAllowedValuesLocal(lists: string[], lang: Lang) {
+  const synced = useStatus().hasSynced || !navigator.onLine
   const q = useQuery<AllowedRow>(
     `SELECT list_name, value, label_en, label_hi, label_ta, label_as FROM allowed_value
      WHERE list_name IN (SELECT value FROM json_each(?)) AND coalesce(is_active, 1) = 1 ORDER BY sort_order`, [JSON.stringify(lists)])
   const options = (list: string): Option[] => (q.data ?? []).filter(r => r.list_name === list)
     .map(r => ({ value: r.value, label: (lang !== 'en' && r[`label_${lang}`]) || r.label_en }))
   const label = (list: string, value: string | null | undefined) => value ? options(list).find(o => o.value === value)?.label ?? value : '—'
-  return { data: q.data, isLoading: q.isLoading, error: q.error ?? null, options, label }
+  return { data: q.data, isLoading: q.isLoading || !synced, error: q.error ?? null, options, label }
 }
 
 export function useSetupLocal(clientId: string | undefined) {
   const id = clientId ?? ''
+  const synced = useStatus().hasSynced || !navigator.onLine
   const periods = useQuery<Period>('SELECT id, name, period_type, start_date, end_date FROM time_period WHERE client_id = ? ORDER BY start_date', [id])
   const sites = useQuery<Site>(`SELECT id, name FROM site WHERE client_id = ? AND status = 'active' ORDER BY name`, [id])
   const cohorts = useQuery<Cohort>('SELECT id, name, site_id, grade, time_period_id, program_id FROM cohort WHERE client_id = ? ORDER BY name', [id])
@@ -31,7 +33,7 @@ export function useSetupLocal(clientId: string | undefined) {
     const currentYear = years.find(x => x.start_date <= today && today <= x.end_date) ?? years.at(-1) ?? null
     return { periods: p, years, currentYear, sites: sites.data ?? [], cohorts: cohorts.data ?? [], programs: programs.data ?? [] }
   }, [periods.data, sites.data, cohorts.data, programs.data])
-  const isLoading = periods.isLoading || sites.isLoading || cohorts.isLoading || programs.isLoading
+  const isLoading = !synced || periods.isLoading || sites.isLoading || cohorts.isLoading || programs.isLoading
   return { data: isLoading ? undefined : data, isLoading, error: periods.error ?? sites.error ?? cohorts.error ?? programs.error ?? null }
 }
 
@@ -39,6 +41,7 @@ type FlatEnrollment = { id: string; status: string; stage: string; grade: string
   pid: string; external_id: string | null; gender: string | null; birth_year: number | null; site_id: string | null; full_name: string | null }
 
 export function useEnrollmentsLocal(clientId: string | undefined, periodId: string | undefined) {
+  const synced = useStatus().hasSynced || !navigator.onLine
   const q = useQuery<FlatEnrollment>(
     `SELECT e.id, e.status, e.stage, e.grade, e.enrolled_on, e.cohort_id, p.id AS pid, p.external_id, p.gender, p.birth_year, p.site_id, pii.full_name
      FROM enrollment e JOIN person p ON p.id = e.person_id LEFT JOIN person_pii pii ON pii.id = p.id
@@ -47,7 +50,8 @@ export function useEnrollmentsLocal(clientId: string | undefined, periodId: stri
     id: r.id, status: r.status, stage: r.stage, grade: r.grade, enrolled_on: r.enrolled_on, cohort_id: r.cohort_id,
     person: { id: r.pid, external_id: r.external_id, gender: r.gender, birth_year: r.birth_year, site_id: r.site_id, person_pii: { full_name: r.full_name } },
   })), [q.data])
-  return { data: q.isLoading ? undefined : data, isLoading: q.isLoading, error: q.error ?? null }
+  const isLoading = q.isLoading || !synced
+  return { data: isLoading ? undefined : data, isLoading, error: q.error ?? null }
 }
 
 /** Same result as the online loadParticipant in Participant.tsx. */

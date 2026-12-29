@@ -20,6 +20,12 @@ export function SyncStatus() {
   }, [])
 
   const offline = !online || !status.connected
+  const downloadError = status.dataFlowStatus?.downloadError
+  if (online && !status.hasSynced) return (
+    <div role="status" className={`py-2 text-[14px] ${downloadError ? 'bg-alert-soft text-alert' : 'bg-marigold-soft text-ink'}`}>
+      <p className="mx-auto max-w-5xl px-4">{downloadError ? t('sync.error', { msg: downloadError.message }) : t('sync.first')}</p>
+    </div>
+  )
   if (problem) return (
     <div role="alert" className="bg-alert-soft py-2 text-[14px] text-alert">
       <div className="mx-auto flex max-w-5xl px-4 items-start justify-between gap-3">
