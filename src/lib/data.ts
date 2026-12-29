@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ids } from './supabase'
+import { OFFLINE } from './powersync'
+import { useAllowedValuesLocal, useEnrollmentsLocal, useSetupLocal } from './local'
 
 export type Lang = 'en' | 'hi' | 'ta' | 'as'
 export type Option = { value: string; label: string }
@@ -12,7 +14,7 @@ function unwrap<T>(r: { data: unknown; error: { message: string } | null }): T {
 }
 
 /** Dropdown choices for the given lists, in the chosen language (English when a label is missing). */
-export function useAllowedValues(lists: string[], lang: Lang) {
+function useAllowedValuesOnline(lists: string[], lang: Lang) {
   const q = useQuery({
     queryKey: ['allowed_value', lists.join(',')],
     queryFn: async () => unwrap<AllowedRow[]>(await ids().from('allowed_value')
@@ -33,7 +35,7 @@ export type Site = { id: string; name: string }
 export type Cohort = { id: string; name: string; site_id: string; grade: string | null; time_period_id: string; program_id: string | null }
 
 /** Programs, sites, academic years and groups for the signed-in client. */
-export function useSetup(clientId: string | undefined) {
+function useSetupOnline(clientId: string | undefined) {
   return useQuery({
     enabled: !!clientId,
     queryKey: ['setup', clientId],
@@ -65,7 +67,7 @@ export type EnrollmentRow = {
 }
 
 /** Beneficiary enrollments for one year: the phone only loads the chosen period. */
-export function useEnrollments(clientId: string | undefined, periodId: string | undefined) {
+function useEnrollmentsOnline(clientId: string | undefined, periodId: string | undefined) {
   return useQuery({
     enabled: !!clientId && !!periodId,
     queryKey: ['enrollments', clientId, periodId],
@@ -77,3 +79,8 @@ export function useEnrollments(clientId: string | undefined, periodId: string | 
 }
 
 export const fmtDate = (d: string | null | undefined) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+
+// Offline mode reads the on-device copy; otherwise Supabase directly. Chosen once at build time, so hook order never changes.
+export const useAllowedValues = OFFLINE ? useAllowedValuesLocal : useAllowedValuesOnline
+export const useSetup = OFFLINE ? useSetupLocal : useSetupOnline
+export const useEnrollments = OFFLINE ? useEnrollmentsLocal : useEnrollmentsOnline

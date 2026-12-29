@@ -1,13 +1,23 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ids, supabase } from './supabase'
+import { OFFLINE, clearSync, connectSync, db } from './powersync'
+import { loadAppUserLocal } from './local'
+import { identifyUser, resetUser } from './analytics'
 
 export type AppUser = { id: string; client_id: string; display_name: string; client_name: string; roles: string[] }
 type Ctx = { session: Session | null; appUser: AppUser | null; loading: boolean; error: string | null; signOut: () => Promise<void> }
 const SessionCtx = createContext<Ctx>({ session: null, appUser: null, loading: true, error: null, signOut: async () => {} })
 
-async function loadAppUser(): Promise<AppUser | null> {
+async function loadAppUser(s: Session): Promise<AppUser | null> {
   // Links an invited user (matched by Google email) to this login on first sign-in; no-op afterwards.
+  // Offline mode: works without a connection once this device has synced, using the on-device copy.
+  if (OFFLINE) {
+    if (navigator.onLine) await ids().rpc('claim_app_user')
+    await connectSync()
+    if (navigator.onLine) await db!.waitForFirstSync()
+    return loadAppUserLocal(s.user.id)
+  }
   await ids().rpc('claim_app_user')
   const { data: auth } = await supabase.auth.getUser()
   const { data, error } = await ids()
@@ -38,7 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSession(s)
       if (!s) { setAppUser(null); setLoading(false); return }
       setLoading(true)
-      try { const u = await loadAppUser(); if (alive) { setAppUser(u); setError(null) } }
+      try { const u = await loadAppUser(s); if (alive) { setAppUser(u); setError(null); if (u) identifyUser(u) } }
       catch (e: any) { if (alive) setError(e.message ?? String(e)) }
       finally { if (alive) setLoading(false) }
     }
@@ -50,7 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; sub.subscription.unsubscribe() }
   }, [])
 
-  const signOut = async () => { await supabase.auth.signOut() }
+  const signOut = async () => { await clearSync(); resetUser(); await supabase.auth.signOut() }
   return <SessionCtx.Provider value={{ session, appUser, loading, error, signOut }}>{children}</SessionCtx.Provider>
 }
 export const useSession = () => useContext(SessionCtx)

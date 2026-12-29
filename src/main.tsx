@@ -10,12 +10,20 @@ import { Layout } from './pages/Layout'
 import { Participants } from './pages/Participants'
 import { Enroll } from './pages/Enroll'
 import { Participant } from './pages/Participant'
+import { PowerSyncContext } from '@powersync/react'
+import { db } from './lib/powersync'
+import { initAnalytics } from './lib/analytics'
+import { useT } from './lib/i18n'
+import { OFFLINE } from './lib/powersync'
+
+initAnalytics()
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
 function Gate() {
   const { session, appUser, loading, error, signOut } = useSession()
-  if (loading) return <p className="p-6 text-ink-soft">Loading…</p>
+  const t = useT()
+  if (loading) return <p className="p-6 text-ink-soft">{OFFLINE && session ? t('sync.first') : t('common.loading')}</p>
   if (!session) return <SignIn />
   if (!appUser) return <NotSetUp email={session.user.email} onSignOut={signOut} error={error} />
   return (
@@ -32,11 +40,13 @@ function Gate() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
-      <LangProvider>
-        <SessionProvider>
-          <BrowserRouter><Gate /></BrowserRouter>
-        </SessionProvider>
-      </LangProvider>
+      <PowerSyncContext.Provider value={db as any}>
+        <LangProvider>
+          <SessionProvider>
+            <BrowserRouter><Gate /></BrowserRouter>
+          </SessionProvider>
+        </LangProvider>
+      </PowerSyncContext.Provider>
     </QueryClientProvider>
   </StrictMode>,
 )

@@ -1,0 +1,51 @@
+# PowerSync sync config for the IDS prototype (Sync Streams, edition 3).
+# Paste into the PowerSync dashboard: your instance > Sync Streams, then Deploy.
+#
+# What each phone downloads:
+# - standard_lists: the shared dropdown choices and geography (no personal data)
+# - my_account: the signed-in user's own app_user and role rows
+# - client_setup: the client's years, programs, schools, groups, settings and its own choices
+# - client_people: people, personal details, guardians and enrollments, for staff roles only
+#   (funder_viewer gets none, matching the database's access rules)
+# Writes go back through Supabase, where the same row-level security applies.
+config:
+  edition: 3
+
+streams:
+  standard_lists:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM ids.allowed_value WHERE client_id IS NULL
+      - SELECT * FROM ids.geographic_unit WHERE client_id IS NULL
+
+  my_account:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM ids.app_user WHERE auth_user_id = auth.user_id() AND status = 'active'
+      - SELECT user_role.* FROM ids.user_role INNER JOIN ids.app_user ON user_role.app_user_id = app_user.id WHERE app_user.auth_user_id = auth.user_id()
+
+  client_setup:
+    auto_subscribe: true
+    with:
+      my_clients: SELECT client_id FROM ids.app_user WHERE auth_user_id = auth.user_id() AND status = 'active'
+    queries:
+      - SELECT * FROM ids.client WHERE id IN my_clients
+      - SELECT * FROM ids.app_role WHERE client_id IN my_clients
+      - SELECT * FROM ids.client_config WHERE client_id IN my_clients
+      - SELECT * FROM ids.allowed_value WHERE client_id IN my_clients
+      - SELECT * FROM ids.geographic_unit WHERE client_id IN my_clients
+      - SELECT * FROM ids.time_period WHERE client_id IN my_clients
+      - SELECT * FROM ids.program WHERE client_id IN my_clients
+      - SELECT * FROM ids.site WHERE client_id IN my_clients
+      - SELECT * FROM ids.cohort WHERE client_id IN my_clients
+
+  client_people:
+    auto_subscribe: true
+    with:
+      staff_clients: SELECT ur.client_id FROM ids.user_role ur INNER JOIN ids.app_user au ON ur.app_user_id = au.id INNER JOIN ids.app_role r ON ur.role_id = r.id WHERE au.auth_user_id = auth.user_id() AND au.status = 'active' AND r.name != 'funder_viewer'
+    queries:
+      - SELECT * FROM ids.person WHERE client_id IN staff_clients
+      - SELECT *, person_id AS id FROM ids.person_pii WHERE client_id IN staff_clients
+      - SELECT * FROM ids.person_relationship WHERE client_id IN staff_clients
+      - SELECT * FROM ids.enrollment WHERE client_id IN staff_clients
+      - SELECT * FROM ids.enrollment_status_change WHERE client_id IN staff_clients

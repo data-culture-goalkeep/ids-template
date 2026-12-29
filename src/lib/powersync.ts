@@ -1,0 +1,111 @@
+import { column, PowerSyncDatabase, Schema, Table, UpdateType, type Authenticator, type CrudEntry, type MutationUploader } from '@powersync/web'
+import { supabase } from './supabase'
+
+/**
+ * Offline mode: a copy of the signed-in client's data lives in SQLite on the device (PowerSync) and changes upload
+ * through Supabase, where the usual row-level security applies. It switches on when VITE_POWERSYNC_URL is set;
+ * without it the app reads and writes Supabase directly, as before.
+ * What syncs is set in powersync/sync-config.yaml; the publication is in supabase/migrations.
+ */
+export const POWERSYNC_URL = import.meta.env.VITE_POWERSYNC_URL as string | undefined
+export const OFFLINE = !!POWERSYNC_URL
+
+const t = column.text, i = column.integer, r = column.real
+const std = { attributes: t, source_system: t, created_at: t, created_by: t, updated_at: t, last_updated_by: t }
+
+export const AppSchema = new Schema({
+  allowed_value: new Table({ client_id: t, list_name: t, value: t, label_en: t, label_hi: t, label_ta: t, label_as: t, sort_order: i, is_active: i, ...std }, { indexes: { list: ['list_name'] } }),
+  geographic_unit: new Table({ level: t, name: t, parent_id: t, lgd_code: t, client_id: t, ...std }),
+  app_user: new Table({ client_id: t, auth_user_id: t, email: t, person_id: t, display_name: t, status: t, ...std }),
+  user_role: new Table({ client_id: t, app_user_id: t, role_id: t, site_id: t, program_id: t, ...std }),
+  client: new Table({ name: t, retain_pii_until: t, labels: t, ...std }),
+  app_role: new Table({ client_id: t, name: t, description: t, ...std }),
+  client_config: new Table({ client_id: t, setting_key: t, setting_value: t, ...std }),
+  time_period: new Table({ client_id: t, name: t, period_type: t, parent_id: t, start_date: t, end_date: t, ...std }),
+  program: new Table({ client_id: t, name: t, program_type: t, parent_id: t, start_date: t, end_date: t, fee_type: t, scheme_owner: t, eligibility: t, ...std }),
+  site: new Table({ client_id: t, site_type: t, name: t, geographic_unit_id: t, organisation_id: t, udise_code: t, study_arm: t, status: t, latitude: r, longitude: r, ...std }),
+  cohort: new Table({ client_id: t, name: t, program_id: t, site_id: t, parent_id: t, time_period_id: t, grade: t, section: t, subject_id: t, cycle: t, evaluation_arm: t, start_date: t, end_date: t, status: t, ...std }),
+  person: new Table({ client_id: t, external_id: t, matching_key: t, gender: t, birth_year: i, site_id: t, household_id: t, status: t, ...std }, { indexes: { client: ['client_id'] } }),
+  // person_pii is keyed by person_id in Postgres; the sync config adds it as id, which PowerSync requires.
+  person_pii: new Table({ client_id: t, person_id: t, full_name: t, phone: t, email: t, date_of_birth: t, government_id_type: t, government_id: t, address: t, disability_status: t, disability_type: t, learning_condition: t, ...std }),
+  person_relationship: new Table({ client_id: t, person_id: t, related_person_id: t, relationship_type: t, is_primary_caregiver: i, verification_status: t, start_date: t, end_date: t, ...std }, { indexes: { person: ['person_id'] } }),
+  enrollment: new Table({ client_id: t, person_id: t, program_id: t, cohort_id: t, role: t, stage: t, application_responses: t, time_period_id: t, grade: t, enrolled_on: t, exited_on: t, exit_reason: t, status: t, hours_completed: r, certified_on: t, fee_tier: t, renewal_on: t, consent_given: i, consent_on: t, consent_by: t, consent_purpose: t, consent_expires_on: t, ...std }, { indexes: { year: ['client_id', 'time_period_id'], person: ['person_id'] } }),
+  enrollment_status_change: new Table({ client_id: t, enrollment_id: t, field: t, from_value: t, to_value: t, changed_on: t, reason: t, ...std }, { indexes: { enrollment: ['enrollment_id'] } }),
+})
+
+export const db = OFFLINE ? new PowerSyncDatabase({
+  schema: AppSchema,
+  database: { dbFilename: 'ids.db', vfs: 'auto', enableMultiTabs: typeof SharedWorker !== 'undefined' },
+}) : null
+// Console access for troubleshooting on a device (as in PowerSync's own demos); it holds only what this user can already see.
+if (db) (window as any)._powersync = db
+
+/** Columns that are booleans in Postgres but 0/1 in SQLite. */
+const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active'])
+/** Columns that are JSON in Postgres but text in SQLite. */
+const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses'])
+const toPostgres = (data: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(data).map(([k, v]) =>
+  [k, BOOLEANS.has(k) && (v === 0 || v === 1) ? v === 1 : JSONS.has(k) && typeof v === 'string' ? safeJson(v) : v]))
+const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return s } }
+
+/** Postgres errors that retrying can't fix (bad data, a broken rule, no permission). */
+const FATAL = [/^22...$/, /^23...$/, /^42501$/]
+
+let cachedToken: string | null = null
+export const authenticator: Authenticator = {
+  async resolveCredentials() {
+    if (cachedToken) return cachedToken
+    const { data, error } = await supabase.auth.getSession()
+    if (!data.session || error) throw new Error('Not signed in')
+    cachedToken = data.session.access_token
+    return cachedToken
+  },
+  invalidateCredentials() { cachedToken = null },
+}
+supabase.auth.onAuthStateChange(() => { cachedToken = null })
+
+export type UploadProblem = { table: string; id: string; message: string }
+const problems: ((p: UploadProblem) => void)[] = []
+export const onUploadProblem = (f: (p: UploadProblem) => void) => { problems.push(f); return () => { problems.splice(problems.indexOf(f), 1) } }
+
+/** Sends queued local changes to Supabase, one transaction at a time, in the order they were made. */
+export const upload: MutationUploader = async ({ database }) => {
+  const tx = await database.getNextCrudTransaction()
+  if (!tx) return
+  let last: CrudEntry | null = null
+  try {
+    for (const op of tx.crud) {
+      last = op
+      const table = supabase.schema('ids').from(op.table)
+      const keyCol = op.table === 'person_pii' ? 'person_id' : 'id'
+      const data = toPostgres(op.opData as Record<string, unknown>)
+      delete (data as Record<string, unknown>).id
+      let res: { error: { code?: string; message: string } | null }
+      if (op.op === UpdateType.PUT) res = await table.upsert({ ...data, [keyCol]: op.id }, { onConflict: keyCol })
+      else if (op.op === UpdateType.PATCH) res = await table.update(data).eq(keyCol, op.id)
+      else res = { error: { code: '42501', message: 'Deleting records from the app is not allowed' } }
+      if (res.error) throw res.error
+    }
+    await tx.complete()
+  } catch (e: any) {
+    if (typeof e?.code === 'string' && FATAL.some(rx => rx.test(e.code))) {
+      // Retrying won't help: keep the queue moving, and report what was dropped so it can be fixed and re-entered.
+      const p = { table: last?.table ?? '', id: last?.id ?? '', message: e.message ?? String(e) }
+      console.error('Upload refused by the server, change dropped:', p)
+      problems.forEach(f => f(p))
+      await tx.complete()
+    } else throw e // network or server hiccup: PowerSync retries later
+  }
+}
+
+export async function connectSync() {
+  if (!db || !POWERSYNC_URL) return
+  await db.init()
+  await db.connect({ powerSyncEndpoint: POWERSYNC_URL, authenticator, upload })
+}
+
+/** On sign-out the local copy is wiped, so the next person on a shared phone sees nothing of it. */
+export async function clearSync() {
+  if (!db) return
+  await db.disconnectAndClear()
+}

@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { ids } from './supabase'
 import type { Cohort } from './data'
+import { OFFLINE } from './powersync'
+import { createEnrollmentLocal, updateEnrollmentLocal } from './local'
+import { track } from './analytics'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const ageOn = (dob: string, on: string) => {
@@ -8,20 +11,20 @@ const ageOn = (dob: string, on: string) => {
   return b.getFullYear() - a.getFullYear() - (b < new Date(b.getFullYear(), a.getMonth(), a.getDate()) ? 1 : 0)
 }
 
-/** Data-entry rules live here, in the form, not in the database (see the product spec). */
+/** Data-entry rules live here, in the form, not in the database (see the product spec). Messages are i18n keys. */
 export const enrollmentSchema = z.object({
-  full_name: z.string().trim().min(2, 'Enter the full name'),
-  gender: z.string().min(1, 'Choose a gender'),
-  date_of_birth: z.string().min(1, 'Enter the date of birth').refine(d => d <= today(), 'Date of birth can’t be in the future'),
+  full_name: z.string().trim().min(2, 'v.fullName'),
+  gender: z.string().min(1, 'v.gender'),
+  date_of_birth: z.string().min(1, 'v.dob').refine(d => d <= today(), 'v.dobFuture'),
   external_id: z.string().trim().optional(),
   address: z.string().trim().optional(),
   disability_status: z.string().optional(),
   guardian_name: z.string().trim().optional(),
   guardian_relationship: z.string().optional(),
-  guardian_phone: z.string().trim().optional().refine(v => !v || /^[6-9]\d{9}$/.test(v), 'Enter a 10-digit mobile number'),
-  site_id: z.string().min(1, 'Choose a school or center'),
-  grade: z.string().min(1, 'Choose a grade'),
-  stage: z.string().min(1, 'Choose a stage'),
+  guardian_phone: z.string().trim().optional().refine(v => !v || /^[6-9]\d{9}$/.test(v), 'v.phone'),
+  site_id: z.string().min(1, 'v.site'),
+  grade: z.string().min(1, 'v.grade'),
+  stage: z.string().min(1, 'v.stage'),
   status: z.string().min(1),
   enrolled_on: z.string().optional(),
   exited_on: z.string().optional(),
@@ -32,23 +35,23 @@ export const enrollmentSchema = z.object({
 }).superRefine((v, ctx) => {
   const add = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
   const minor = v.date_of_birth ? ageOn(v.date_of_birth, today()) < 18 : false
-  if (v.date_of_birth && ageOn(v.date_of_birth, today()) > 100) add('date_of_birth', 'Check the year of birth')
-  if (minor && !v.guardian_name) add('guardian_name', 'A parent or guardian is needed for anyone under 18')
-  if (v.guardian_name && !v.guardian_relationship) add('guardian_relationship', 'Choose how they are related')
+  if (v.date_of_birth && ageOn(v.date_of_birth, today()) > 100) add('date_of_birth', 'v.dobOld')
+  if (minor && !v.guardian_name) add('guardian_name', 'v.guardianMinor')
+  if (v.guardian_name && !v.guardian_relationship) add('guardian_relationship', 'v.relationship')
   if (v.stage === 'enrolled') {
-    if (!v.enrolled_on) add('enrolled_on', 'Enter the enrollment date')
-    else if (v.enrolled_on > today()) add('enrolled_on', 'Enrollment date can’t be in the future')
+    if (!v.enrolled_on) add('enrolled_on', 'v.enrolledOn')
+    else if (v.enrolled_on > today()) add('enrolled_on', 'v.enrolledFuture')
   }
   if (v.status !== 'active') {
-    if (!v.exited_on) add('exited_on', 'Enter the date they left')
-    else if (v.enrolled_on && v.exited_on < v.enrolled_on) add('exited_on', 'Must be on or after the enrollment date')
-    if (v.status === 'dropped_out' && !v.exit_reason) add('exit_reason', 'Say why they dropped out')
+    if (!v.exited_on) add('exited_on', 'v.exitedOn')
+    else if (v.enrolled_on && v.exited_on < v.enrolled_on) add('exited_on', 'v.exitedBefore')
+    if (v.status === 'dropped_out' && !v.exit_reason) add('exit_reason', 'v.reason')
   }
-  if (!v.consent_given) add('consent_given', 'Record consent before saving any details beyond the application')
+  if (!v.consent_given) add('consent_given', 'v.consent')
   else {
-    if (!v.consent_on) add('consent_on', 'Enter the date consent was given')
-    if (!v.consent_by) add('consent_by', 'Choose who gave consent')
-    if (minor && v.consent_by === 'self') add('consent_by', 'For anyone under 18, a parent or guardian gives consent')
+    if (!v.consent_on) add('consent_on', 'v.consentOn')
+    if (!v.consent_by) add('consent_by', 'v.consentBy')
+    if (minor && v.consent_by === 'self') add('consent_by', 'v.consentMinor')
   }
 })
 export type EnrollmentForm = z.infer<typeof enrollmentSchema>
@@ -68,6 +71,8 @@ const findCohort = (c: Ctx, site: string, grade: string) =>
 
 /** Saves a new individual and their enrollment. The ids are made here so each insert needs no read-back. */
 export async function createEnrollment(f: EnrollmentForm, c: Ctx) {
+  track('enrollment_created', { offline_mode: OFFLINE, online: navigator.onLine })
+  if (OFFLINE) return createEnrollmentLocal(f, c)
   const pid = crypto.randomUUID(), eid = crypto.randomUUID()
   const cohort = findCohort(c, f.site_id, f.grade)
   check(await ids().from('person').insert({ id: pid, client_id: c.clientId, external_id: nz(f.external_id), gender: f.gender,
@@ -97,6 +102,8 @@ export type Existing = { personId: string; enrollmentId: string; guardianId: str
 
 /** Updates an individual's details and their enrollment for the year; stage and status changes are kept as history. */
 export async function updateEnrollment(f: EnrollmentForm, x: Existing, c: Ctx) {
+  track('enrollment_updated', { offline_mode: OFFLINE, online: navigator.onLine, status_changed: x.status !== f.status })
+  if (OFFLINE) return updateEnrollmentLocal(f, x, c)
   const cohort = findCohort(c, f.site_id, f.grade)
   check(await ids().from('person').update({ external_id: nz(f.external_id), gender: f.gender,
     birth_year: Number(f.date_of_birth.slice(0, 4)), site_id: f.site_id }).eq('id', x.personId))

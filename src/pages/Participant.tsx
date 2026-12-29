@@ -5,11 +5,15 @@ import { ids } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { fmtDate, useAllowedValues, useSetup } from '../lib/data'
 import { useLang } from '../lib/lang'
+import { useT } from '../lib/i18n'
 import { updateEnrollment, type EnrollmentForm, type Existing } from '../lib/enrollment'
 import { EnrollmentFields } from '../components/EnrollmentFields'
 import { Notice, StatusBadge } from '../components/ui'
+import { OFFLINE } from '../lib/powersync'
+import { loadParticipantLocal } from '../lib/local'
 
 async function loadParticipant(personId: string) {
+  if (OFFLINE) return loadParticipantLocal(personId)
   const [person, rel, enr] = await Promise.all([
     ids().from('person').select('id, external_id, gender, birth_year, site_id, person_pii(full_name, date_of_birth, address, disability_status)').eq('id', personId).maybeSingle(),
     ids().from('person_relationship').select('id, relationship_type, related:related_person_id(id, person_pii(full_name, phone))').eq('person_id', personId).eq('is_primary_caregiver', true).limit(1).maybeSingle(),
@@ -25,6 +29,7 @@ export function Participant() {
   const [params] = useSearchParams()
   const { appUser } = useSession()
   const { lang } = useLang()
+  const t = useT()
   const setup = useSetup(appUser?.client_id)
   const av = useAllowedValues(['enrollment_status', 'enrollment_stage'], lang)
   const qc = useQueryClient()
@@ -32,9 +37,9 @@ export function Participant() {
   const [saved, setSaved] = useState(params.get('saved'))
   const q = useQuery({ queryKey: ['participant', personId], queryFn: () => loadParticipant(personId) })
 
-  if (q.isLoading || setup.isLoading) return <p>Loading…</p>
-  if (q.error) return <Notice kind="error">Couldn’t load this person: {q.error.message}</Notice>
-  if (!q.data?.person) return <Notice kind="error">No one with this ID, or you don’t have access to them.</Notice>
+  if (q.isLoading || setup.isLoading) return <p>{t('common.loading')}</p>
+  if (q.error) return <Notice kind="error">{t('person.loadError', { msg: q.error.message })}</Notice>
+  if (!q.data?.person) return <Notice kind="error">{t('person.notFound')}</Notice>
   const { person, rel, enrollments } = q.data
   const year = setup.data!.currentYear!
   const current = enrollments.find(e => e.time_period_id === year.id)
@@ -54,13 +59,13 @@ export function Participant() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link to="/" className="text-forest underline-offset-2 hover:underline">← All participants</Link></p>
+      <p><Link to="/" className="text-forest underline-offset-2 hover:underline">{t('person.back')}</Link></p>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{pii.full_name ?? 'Unnamed'}</h1>
+        <h1 className="text-2xl font-bold">{pii.full_name ?? t('common.unnamed')}</h1>
         {current && <StatusBadge value={current.status} label={av.label('enrollment_status', current.status)} />}
       </div>
-      <p className="text-ink-soft">{person.external_id ?? 'No participant ID'}</p>
-      {saved && <Notice kind="success">{saved === 'new' ? 'Enrolled. You can check the details below.' : 'Changes saved.'}</Notice>}
+      <p className="text-ink-soft">{person.external_id ?? t('person.noId')}</p>
+      {saved && <Notice kind="success">{saved === 'new' ? t('person.savedNew') : t('person.saved')}</Notice>}
 
       {defaults && existing ? (
         <EnrollmentFields key={JSON.stringify(defaults)} mode="edit" defaults={defaults} sites={setup.data!.sites} cohorts={setup.data!.cohorts} yearId={year.id} error={error}
@@ -72,25 +77,25 @@ export function Participant() {
               setSaved('edit'); window.scrollTo({ top: 0 })
             } catch (e: any) { setError(e.message) }
           }} />
-      ) : <Notice>Not enrolled in {year.name}. Earlier years are listed below.</Notice>}
+      ) : <Notice>{t('person.notThisYear', { year: year.name })}</Notice>}
 
       <section className="rounded-lg border border-line bg-white p-4 sm:p-5">
-        <h2 className="mb-3 text-base font-semibold">Enrollment history</h2>
+        <h2 className="mb-3 text-base font-semibold">{t('person.history')}</h2>
         <ol className="space-y-2">
           {enrollments.map(e => (
             <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
               <span className="font-medium tabular-nums">{e.time_period?.name}</span>
-              <span>Grade {e.grade}</span>
+              <span>{t('common.grade', { g: e.grade ?? '' })}</span>
               <StatusBadge value={e.status} label={av.label('enrollment_status', e.status)} />
               {e.exit_reason && <span className="text-ink-soft">{e.exit_reason}</span>}
             </li>
           ))}
         </ol>
         {history.length > 0 && <>
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Changes</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">{t('person.changes')}</h3>
           <ol className="space-y-1 text-[14px] text-ink-soft">
             {history.map((h, i) => (
-              <li key={i}><span className="tabular-nums">{fmtDate(h.changed_on)}</span> · {h.year} · {h.field === 'stage' ? 'Stage' : 'Status'}{' '}
+              <li key={i}><span className="tabular-nums">{fmtDate(h.changed_on)}</span> · {h.year} · {h.field === 'stage' ? t('f.stage') : t('f.status')}{' '}
                 {h.from_value ? `${av.label(`enrollment_${h.field}`, h.from_value)} → ` : ''}{av.label(`enrollment_${h.field}`, h.to_value)}{h.reason ? ` (${h.reason})` : ''}</li>
             ))}
           </ol>

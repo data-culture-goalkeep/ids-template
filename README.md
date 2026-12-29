@@ -49,3 +49,30 @@ values ('<client id>', '<new app_user id>', (select id from ids.app_role where c
 ## Branches
 
 `main` is production and `staging` is never deleted. Name work branches `type/short-description`, for example `fix/enrollment-validations` or `feature/attendance-daily`.
+
+## Languages
+
+Screen text is in `src/lib/i18n.ts` (English, Hindi, Tamil, Assamese); dropdown choices come from the
+`label_*` columns of `ids.allowed_value`. The Hindi, Tamil and Assamese text is a draft from December 2026: rows changed
+then carry `attributes.translation_review` in the database. Have a native speaker check each language before rollout.
+A missing translation falls back to English.
+
+## Offline mode (PowerSync)
+
+Set `VITE_POWERSYNC_URL` to switch it on. The phone then keeps a copy of the client's data in SQLite, reads from it,
+saves changes there first, and uploads them through Supabase (same row-level security) when online. Signing out wipes
+the copy. A service worker keeps the app itself on the phone so it opens with no connection.
+
+- What syncs: `powersync/sync-config.yaml` (Sync Streams). Funder viewers get no person-level data.
+- Database side: the `powersync` publication in `supabase/migrations/20261230000001_powersync_publication.sql`.
+- PowerSync dashboard: Client Auth → "Use Supabase Auth"; paste `powersync/sync-config.yaml` into Sync Streams and deploy.
+- Currently on for the `staging` branch only (Vercel preview variable).
+
+To sync another table: add it to the publication (new migration), the sync config, and `AppSchema` in `src/lib/powersync.ts`.
+
+## Analytics (PostHog)
+
+`src/lib/analytics.ts`. Page text, attributes and inputs are masked, session recording is off, and staff are identified
+by their IDS user ID (with client and roles), never by email. Page addresses keep only the path, so "who opened which
+record" can be answered from page views without names. Events: page views, `enrollment_created`, `enrollment_updated`,
+`language_changed`, and exceptions (error tracking).

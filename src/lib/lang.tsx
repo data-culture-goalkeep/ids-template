@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Lang } from './data'
 
 export const LANGS: { value: Lang; label: string }[] = [
@@ -8,6 +8,7 @@ const read = (): Lang => { try { return (localStorage.getItem('ids.lang') as Lan
 const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'en', setLang: () => {} })
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, set] = useState<Lang>(read)
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
   const setLang = (l: Lang) => { set(l); try { localStorage.setItem('ids.lang', l) } catch { /* storage unavailable */ } }
   return <LangCtx.Provider value={{ lang, setLang }}>{children}</LangCtx.Provider>
 }
