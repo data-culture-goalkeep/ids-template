@@ -1,7 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { qc } from './lib/queryClient'
 import './index.css'
 import { SessionProvider, useSession } from './lib/session'
 import { LangProvider } from './lib/lang'
@@ -10,6 +11,11 @@ import { Layout } from './pages/Layout'
 import { Participants } from './pages/Participants'
 import { Enroll } from './pages/Enroll'
 import { Participant } from './pages/Participant'
+import { SessionList } from './pages/sessions/SessionList'
+import { SessionEdit } from './pages/sessions/SessionEdit'
+import { Rounds } from './pages/assess/Rounds'
+import { RoundClass } from './pages/assess/RoundClass'
+import { AssessmentEntry } from './pages/assess/AssessmentEntry'
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
 import { initAnalytics } from './lib/analytics'
@@ -18,12 +24,6 @@ import { OFFLINE } from './lib/powersync'
 
 initAnalytics()
 
-// In offline mode most lookups read the device copy, so they must run even with no connection.
-// TanStack Query otherwise pauses every query while offline.
-const qc = new QueryClient({ defaultOptions: {
-  queries: { retry: 1, refetchOnWindowFocus: false, networkMode: OFFLINE ? 'always' : 'online' },
-  mutations: { networkMode: OFFLINE ? 'always' : 'online' },
-} })
 
 function Gate() {
   const { session, appUser, loading, error, signOut } = useSession()
@@ -37,6 +37,12 @@ function Gate() {
         <Route index element={<Participants />} />
         <Route path="enroll" element={<Enroll />} />
         <Route path="participant/:personId" element={<Participant />} />
+        <Route path="sessions" element={<SessionList />} />
+        <Route path="sessions/new" element={<SessionEdit />} />
+        <Route path="sessions/:sessionId" element={<SessionEdit />} />
+        <Route path="assessments" element={<Rounds />} />
+        <Route path="assessments/:roundId" element={<RoundClass />} />
+        <Route path="assessments/:roundId/:personId" element={<AssessmentEntry />} />
       </Route>
     </Routes>
   )

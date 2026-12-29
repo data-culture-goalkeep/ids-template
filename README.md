@@ -46,6 +46,21 @@ insert into ids.user_role (client_id, app_user_id, role_id, created_by, last_upd
 values ('<client id>', '<new app_user id>', (select id from ids.app_role where client_id = '<client id>' and name = 'field_staff'), '<system user id>', '<system user id>');
 ```
 
+## Modules and the left menu
+
+The app has three modules, listed in the left menu (a drawer on phones). Each person sees only the modules their role can open:
+`client_config` key `modules.enabled` switches a module on for a client, and `role_module_access` sets each role to editable,
+read-only or hidden. The database's row-level security still decides what can actually be read or written.
+
+| Module | Menu entry | Screens | Tables |
+| --- | --- | --- | --- |
+| core | Participants | list, enroll, edit | person, person_pii, person_relationship, enrollment |
+| delivery | Sessions & attendance | session list; log or edit a session with a roster of the class (everyone starts Present) | session, attendance |
+| education | Assessments | rounds with progress; one class per round with scores and levels; per-student scoring with baseline comparison and "Save and next" | assessment_round, assessment_tool, assessment_question, assessment, assessment_response |
+
+Sessions and Assessments read and write through `src/lib/store.ts`, which works the same online and offline.
+A level (Beginner, Developing, Proficient) is set only when every question has a score; the cut-offs live on the tool (`attributes.levels`).
+
 ## Branches
 
 `main` is production and `staging` is never deleted. Name work branches `type/short-description`, for example `fix/enrollment-validations` or `feature/attendance-daily`.

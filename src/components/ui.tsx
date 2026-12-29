@@ -69,3 +69,50 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
   return <div role={kind === 'error' ? 'alert' : 'status'} className={cx('rounded-md px-4 py-3 text-[15px]',
     kind === 'error' && 'bg-alert-soft text-alert', kind === 'success' && 'bg-[#dcefe6] text-forest-dark', kind === 'info' && 'bg-marigold-soft text-ink')}>{children}</div>
 }
+
+/**
+ * A row of large tap targets that behaves as one radio group (arrow keys move, one tab stop).
+ * Used for attendance marks and question scores, where a dropdown would cost an extra tap per row.
+ */
+export function Segmented({ name, label, options, value, onChange, disabled, columns }: {
+  name: string; label: string; options: Option[]; value: string | null; onChange: (v: string) => void; disabled?: boolean; columns?: number
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      {options.map(o => {
+        const on = o.value === value
+        return (
+          <label key={o.value} className={cx(
+            'relative flex min-h-11 min-w-11 cursor-pointer select-none items-center justify-center rounded-md border px-1.5 text-center text-[14px] font-medium leading-tight',
+            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-forest/30',
+            on ? 'border-forest bg-forest text-white' : 'border-line bg-white text-ink hover:bg-paper',
+            disabled && 'cursor-not-allowed opacity-60')}>
+            <input type="radio" name={name} value={o.value} checked={on} disabled={disabled} onChange={() => onChange(o.value)} className="sr-only" />
+            {o.label}
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
+const toneMore: Record<string, string> = {
+  held: 'bg-[#dcefe6] text-forest-dark', planned: 'bg-[#e4e8f5] text-[#2b3a67]', cancelled: 'bg-alert-soft text-alert', rescheduled: 'bg-marigold-soft text-[#7a5200]',
+  open: 'bg-[#dcefe6] text-forest-dark', closed: 'bg-[#eceeed] text-ink-soft',
+  proficient: 'bg-[#dcefe6] text-forest-dark', developing: 'bg-marigold-soft text-[#7a5200]', beginner: 'bg-alert-soft text-alert',
+  completed: 'bg-[#dcefe6] text-forest-dark', in_progress: 'bg-marigold-soft text-[#7a5200]',
+}
+export function Badge({ value, label }: { value: string; label: string }) {
+  return <span className={cx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium', toneMore[value] ?? tone[value] ?? tone.inactive)}>{label}</span>
+}
+
+/** Share of a total as a thin bar with the numbers beside it; the numbers carry the meaning, the bar is a glance. */
+export function Progress({ done, total, label }: { done: number; total: number; label: string }) {
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-[14px]"><span>{label}</span><span className="tabular-nums text-ink-soft">{done} / {total} ({pct}%)</span></div>
+      <div className="h-2 overflow-hidden rounded-full bg-[#e6ebe8]" aria-hidden><div className="h-full rounded-full bg-forest" style={{ width: `${pct}%` }} /></div>
+    </div>
+  )
+}

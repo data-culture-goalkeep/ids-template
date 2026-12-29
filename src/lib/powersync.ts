@@ -31,6 +31,16 @@ export const AppSchema = new Schema({
   person_relationship: new Table({ client_id: t, person_id: t, related_person_id: t, relationship_type: t, is_primary_caregiver: i, verification_status: t, start_date: t, end_date: t, ...std }, { indexes: { person: ['person_id'] } }),
   enrollment: new Table({ client_id: t, person_id: t, program_id: t, cohort_id: t, role: t, stage: t, application_responses: t, time_period_id: t, grade: t, enrolled_on: t, exited_on: t, exit_reason: t, status: t, hours_completed: r, certified_on: t, fee_tier: t, renewal_on: t, consent_given: i, consent_on: t, consent_by: t, consent_purpose: t, consent_expires_on: t, ...std }, { indexes: { year: ['client_id', 'time_period_id'], person: ['person_id'] } }),
   enrollment_status_change: new Table({ client_id: t, enrollment_id: t, field: t, from_value: t, to_value: t, changed_on: t, reason: t, ...std }, { indexes: { enrollment: ['enrollment_id'] } }),
+  // Sessions & attendance, Assessments (Dec 2026), and who can open which module
+  role_module_access: new Table({ client_id: t, role_id: t, module: t, access: t, can_see_personal_data: i, ...std }),
+  subject: new Table({ client_id: t, name: t, code: t, ...std }),
+  session: new Table({ client_id: t, program_id: t, cohort_id: t, site_id: t, facilitator_id: t, parent_session_id: t, session_type: t, topic: t, subject_id: t, planned_on: t, held_on: t, status: t, cancel_reason: t, rescheduled_to_id: t, duration_minutes: i, mode: t, headcount: i, ...std }, { indexes: { cohort: ['cohort_id'] } }),
+  attendance: new Table({ client_id: t, session_id: t, attended_on: t, cohort_id: t, site_id: t, person_id: t, status: t, engagement_rating: i, reason: t, ...std }, { indexes: { session: ['session_id'], person: ['person_id'] } }),
+  assessment_tool: new Table({ client_id: t, name: t, tool_type: t, version: t, external_form_id: t, valid_from: t, status: t, ...std }),
+  assessment_question: new Table({ client_id: t, assessment_tool_id: t, item_code: t, text_en: t, text_hi: t, text_ta: t, text_as: t, domain: t, competency: t, level: t, weight: r, max_score: r, indicator_id: t, ...std }, { indexes: { tool: ['assessment_tool_id'] } }),
+  assessment_round: new Table({ client_id: t, assessment_tool_id: t, round_type: t, time_period_id: t, label: t, program_id: t, cohort_id: t, window_start: t, window_end: t, status: t, ...std }),
+  assessment: new Table({ client_id: t, assessment_round_id: t, person_id: t, site_id: t, program_id: t, subject_id: t, baseline_assessment_id: t, is_external: i, assessed_on: t, assessor_id: t, score: r, max_score: r, level: t, completion_status: t, ...std }, { indexes: { round: ['assessment_round_id'], person: ['person_id'] } }),
+  assessment_response: new Table({ client_id: t, assessment_id: t, question_id: t, item_code: t, response: t, score: r, max_score: r, ...std }, { indexes: { assessment: ['assessment_id'] } }),
 })
 
 export const db = OFFLINE ? new PowerSyncDatabase({
@@ -41,12 +51,12 @@ export const db = OFFLINE ? new PowerSyncDatabase({
 if (db) (window as any)._powersync = db
 
 /** Columns that are booleans in Postgres but 0/1 in SQLite. */
-const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active'])
+export const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active', 'can_see_personal_data', 'is_external'])
 /** Columns that are JSON in Postgres but text in SQLite. */
-const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses'])
+export const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses'])
 const toPostgres = (data: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(data).map(([k, v]) =>
   [k, BOOLEANS.has(k) && (v === 0 || v === 1) ? v === 1 : JSONS.has(k) && typeof v === 'string' ? safeJson(v) : v]))
-const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return s } }
+export const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return s } }
 
 /** Postgres errors that retrying can't fix (bad data, a broken rule, no permission). */
 const FATAL = [/^22...$/, /^23...$/, /^42501$/]

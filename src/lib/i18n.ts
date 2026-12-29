@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useLang } from './lang'
 import type { Lang } from './data'
+import { MODULE_STRINGS } from './i18n-modules'
 
 /**
  * Screen text in English, Hindi, Tamil and Assamese.
@@ -141,10 +142,11 @@ const S = {
   'sync.first': { en: 'Downloading your data for offline use…', hi: 'ऑफ़लाइन इस्तेमाल के लिए आपका डेटा डाउनलोड हो रहा है…', ta: 'இணைப்பில்லாமல் பயன்படுத்த உங்கள் தரவைப் பதிவிறக்குகிறது…', as: 'অফলাইন ব্যৱহাৰৰ বাবে আপোনাৰ তথ্য ডাউনলোড হৈ আছে…' },
 } satisfies Record<string, T>
 
-export type Key = keyof typeof S
+const ALL: Record<string, T> = { ...S, ...MODULE_STRINGS }
+export type Key = keyof typeof S | keyof typeof MODULE_STRINGS
 
 export function translate(lang: Lang, key: Key | string, vars?: Record<string, string | number>) {
-  const row = (S as Record<string, T>)[key]
+  const row = ALL[key]
   let s = row ? (row[lang] || row.en) : key
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v))
   return s
