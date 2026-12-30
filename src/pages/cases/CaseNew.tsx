@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useSetting } from '../../lib/settings'
 import { useModuleAccess } from '../../lib/modules'
@@ -35,6 +36,7 @@ export function CaseNew() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
   const set = (k: keyof OpenCaseForm) => (v: string) => setForm(f => ({ ...f, [k]: v }))
 
   const students = useMemo(() => (enr.data ?? []).filter(e => e.status === 'active').map(e => ({
@@ -59,12 +61,14 @@ export function CaseNew() {
     setBusy(true)
     try {
       const id = await openCase(r.data, { clientId: client_id!, cohortId: cohort?.id ?? null, siteId: cohort?.site_id ?? en?.person.site_id ?? null })
+      saved()
       nav(`/cases/${id}?saved=1`)
     } catch (x: any) { setSaveError(x.message ?? String(x)) } finally { setBusy(false) }
   }
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto max-w-3xl space-y-4">
+    <form noValidate onSubmit={submit} {...bind} className="mx-auto max-w-3xl space-y-4">
+      {guard}
       <p><Link to="/cases" className="text-forest underline-offset-2 hover:underline">{t('cas.back')}</Link></p>
       <div>
         <h1 className="text-2xl font-bold">{t('nav.openCase')}</h1>

@@ -7,8 +7,9 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, effect, isLow, type Item, type Movement } from '../../lib/stock'
-import { ButtonLink, Field, Notice, SearchInput, Select } from '../../components/ui'
+import { ButtonLink, Field, LastUpdated, Notice, SearchInput, Select, latest } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { FilterSummary, usePaged } from '../../components/ListTools'
 
 /** What each school holds, what is running low, and everything that came in or went out. */
 export function StockOverview() {
@@ -29,8 +30,6 @@ export function StockOverview() {
   const onHand = useMemo(() => balances(moves.data ?? []), [moves.data])
   const people = useMemo(() => new Map((enr.data ?? []).map(e => [e.person.id, e.person.person_pii?.full_name ?? ''])), [enr.data])
 
-  if (setup.isLoading || items.isLoading || moves.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
-  if (access('inventory') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
   const sites = setup.data?.sites ?? []
   const siteName = (id: string | null) => sites.find(s => s.id === id)?.name ?? '—'
   const live = (items.data ?? []).filter(i => !i.attributes?.retired).sort((a, b) => a.name.localeCompare(b.name))
@@ -38,7 +37,10 @@ export function StockOverview() {
   const low = live.flatMap(i => sites.filter(s => isLow(onHand(s.id, i.id), i)).map(s => ({ i, s })))
   const needle = q.trim().toLowerCase()
   const shown = (moves.data ?? []).filter(m => (!site || m.site_id === site) && (!kind || m.movement_type === kind) &&
-    (!needle || [itemName(m.inventory_item_id), siteName(m.site_id), people.get(m.recipient_person_id ?? ''), m.attributes?.note].some(x => x?.toLowerCase().includes(needle)))).slice(0, 200)
+    (!needle || [itemName(m.inventory_item_id), siteName(m.site_id), people.get(m.recipient_person_id ?? ''), m.attributes?.note].some(x => x?.toLowerCase().includes(needle))))
+  const { pageRows, pager, anchor } = usePaged(shown, 'stock-history', [site, kind, q])
+  if (setup.isLoading || items.isLoading || moves.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
+  if (access('inventory') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
   const what = (m: Movement) => {
     const label = av.label('movement_type', m.movement_type)
     if (m.movement_type === 'issued' && m.recipient_person_id) return t('stk.issuedTo', { name: people.get(m.recipient_person_id) || t('common.unnamed') })
@@ -55,6 +57,7 @@ export function StockOverview() {
         <div className="mr-auto">
           <h1 className="text-2xl font-bold">{t('stk.title')}</h1>
           <p className="text-ink-soft">{t('stk.sub')}</p>
+          <LastUpdated at={latest(moves.data)} />
         </div>
         {canEdit && <div className="flex gap-2">
           <ButtonLink to="/stock/distribute">{t('nav.distribute')}</ButtonLink>
@@ -100,16 +103,22 @@ export function StockOverview() {
           <Field label={t('f.site')}><Lookup label={t('f.site')} value={site} allLabel={t('ind.allSchools')} options={sites.map(s => ({ value: s.id, label: s.name }))} onChange={setSite} /></Field>
           <Field label={t('stk.kind')}><Select value={kind} placeholder={t('stk.anyKind')} options={av.options('movement_type')} onChange={e => setKind(e.target.value)} /></Field>
         </div>
+        <FilterSummary shown={shown.length} total={(moves.data ?? []).length} onReset={() => { setSite(''); setKind(''); setQ('') }} chips={[
+          ...(q.trim() ? [{ label: `${t('cas.search')}: ${q.trim()}`, onRemove: () => setQ('') }] : []),
+          ...(site ? [{ label: `${t('f.site')}: ${siteName(site)}`, onRemove: () => setSite('') }] : []),
+          ...(kind ? [{ label: `${t('stk.kind')}: ${av.label('movement_type', kind)}`, onRemove: () => setKind('') }] : []),
+        ]} />
+        {anchor}
         {shown.length === 0 ? <Notice>{t('stk.noMoves')}</Notice> : (
-          <div className="relative overflow-x-auto rounded-lg border border-line bg-white">
+          <div className="relative overflow-x-auto rounded-lg border border-line bg-white lg:overflow-clip">
             <table className="w-full min-w-[40rem] text-left text-[15px]">
-              <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
+              <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
                 <tr><th scope="col" className="px-4 py-2 font-medium">{t('f.date')}</th><th scope="col" className="px-3 py-2 font-medium">{t('stk.item')}</th>
                   <th scope="col" className="px-3 py-2 font-medium">{t('f.site')}</th><th scope="col" className="px-3 py-2 font-medium">{t('stk.whatHappened')}</th>
                   <th scope="col" className="px-4 py-2 text-right font-medium">{t('stk.change')}</th></tr>
               </thead>
               <tbody>
-                {shown.map(m => {
+                {pageRows.map(m => {
                   const d = effect(m)
                   return (
                     <tr key={m.id} className="border-b border-line last:border-0 align-top">
@@ -125,6 +134,7 @@ export function StockOverview() {
             </table>
           </div>
         )}
+        {pager}
       </section>
     </div>
   )

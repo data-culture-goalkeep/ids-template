@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup, type Cohort } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { dateProblem, levelFor, questionText, roundOpen, saveAssessment, sortQuestions, type Assessment, type Question, type Response, type Round, type Tool } from '../../lib/assessments'
@@ -55,6 +56,7 @@ function Entry({ round, tool, questions, existing, responses, history, rounds, a
   const [dateErr, setDateErr] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
 
   const domains = useMemo(() => {
     const m = new Map<string, Question[]>()
@@ -90,6 +92,7 @@ function Entry({ round, tool, questions, existing, responses, history, rounds, a
     try {
       await saveAssessment(scores, questions, date, { assessment: existing, responses },
         { clientId: client_id, round, tool, personId, siteId: cohort?.site_id ?? me?.person.site_id ?? null, baselineId: round.round_type === 'baseline' ? null : base?.id ?? null })
+      saved()
       if (goNext && nextTodo) nav(`/assessments/${round.id}/${nextTodo}?class=${cls}&prev=${encodeURIComponent(name)}`)
       else nav(`/assessments/${round.id}?class=${cls}&saved=${encodeURIComponent(name)}`)
     } catch (x: any) { setSaveError(x.message ?? String(x)) } finally { setBusy(false) }
@@ -97,7 +100,8 @@ function Entry({ round, tool, questions, existing, responses, history, rounds, a
 
   const prev = params.get('prev')
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-2">
+    <div {...bind} className="mx-auto max-w-3xl space-y-4 pb-2">
+      {guard}
       <p><Link to={`/assessments/${round.id}?class=${cls}`} className="text-forest underline-offset-2 hover:underline">{t('asm.backTo', { round: round.label })}</Link></p>
       {prev && <Notice kind="success">{t('asm.saved', { name: prev })}</Notice>}
       <div>

@@ -1,4 +1,7 @@
 import { Lookup } from '../components/Lookup'
+import { FilterSummary, usePaged } from '../components/ListTools'
+import { RecordPanel, useRecordPanel } from '../components/RecordPanel'
+import { Participant } from './Participant'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -6,7 +9,7 @@ import {
   functionalUpdate, rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable,
   type ColumnFiltersState, type SortingState,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../lib/data'
 import { useLang } from '../lib/lang'
@@ -62,6 +65,8 @@ export function Participants() {
     onColumnFiltersChange: u => setFilters(f => functionalUpdate(u, f)),
   })
   const list = table.getRowModel().rows.map(r => r.original)
+  const { pageRows, pager, anchor } = usePaged(list, 'participants', [filters, sorting, year])
+  const panel = useRecordPanel()
 
   const filterOf = (id: string) => (filters.find(f => f.id === id)?.value as string | undefined) ?? ''
   const setFilter = (id: string, value: string) => setFilters(f => [...f.filter(x => x.id !== id), ...(value ? [{ id, value }] : [])])
@@ -105,20 +110,22 @@ export function Participants() {
       </div>
 
       {filters.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-[14px]">
-          <span className="text-ink-soft">{t('list.shown', { n: list.length, total: data.length })}</span>
-          <button onClick={() => setFilters([])} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-medium text-forest hover:bg-white"><X className="size-4" aria-hidden />{t('list.clear')}</button>
-        </div>
+        <FilterSummary shown={list.length} total={data.length} onReset={() => setFilters([])} chips={filters.map(f => {
+          const v = String(f.value)
+          const shownValue = f.id === 'siteId' ? siteName.get(v) ?? v : f.id === 'gender' ? av.label('gender', v) : f.id === 'status' ? av.label('enrollment_status', v) : v
+          return { label: `${t(HEAD[f.id])}: ${shownValue}`, onRemove: () => setFilter(f.id, '') }
+        })} />
       )}
+      {anchor}
 
       {!rows.isLoading && list.length === 0 && (
         <Notice>{t('list.none')} <Link to="/enroll" className="font-semibold underline">{t('nav.enroll')}</Link> {t('list.noneAction')}</Notice>
       )}
 
       <ul className="space-y-2 sm:hidden">
-        {list.slice(0, 200).map(r => (
+        {pageRows.map(r => (
           <li key={r.id}>
-            <Link to={`/participant/${r.personId}`} className="block rounded-lg border border-line bg-white p-3">
+            <Link to={`/participant/${r.personId}`} onClick={panel.openOnWide(r.personId)} className="block rounded-lg border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-semibold">{r.name || t('common.unnamed')}</span>
                 <span className="flex items-center gap-2"><Badge value={r.status} label={av.label('enrollment_status', r.status)} /><ChevronRight aria-hidden className="size-5 text-ink-soft" /></span>
@@ -129,9 +136,9 @@ export function Participants() {
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-lg border border-line bg-white sm:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-line bg-white sm:block lg:overflow-clip">
         <table className="w-full text-left text-[15px]">
-          <thead className="border-b border-line text-[13px] text-ink-soft">
+          <thead className="sticky top-0 z-10 border-b border-line bg-white text-[13px] text-ink-soft">
             <tr>
               {table.getHeaderGroups()[0].headers.map(h => {
                 const dir = h.column.getIsSorted()
@@ -153,10 +160,10 @@ export function Participants() {
             </tr>
           </thead>
           <tbody>
-            {list.slice(0, 500).map(r => (
+            {pageRows.map(r => (
               <tr key={r.id} className="relative border-b border-line last:border-0 hover:bg-paper">
                 {/* The name is the row's one link; it stretches over the whole row, so anywhere on the row opens the person. */}
-                <td className="px-3 py-2"><Link to={`/participant/${r.personId}`} className="font-medium text-forest underline-offset-2 after:absolute after:inset-0 hover:underline">{r.name || t('common.unnamed')}</Link></td>
+                <td className="px-3 py-2"><Link to={`/participant/${r.personId}`} onClick={panel.openOnWide(r.personId)} className="font-medium text-forest underline-offset-2 after:absolute after:inset-0 hover:underline">{r.name || t('common.unnamed')}</Link></td>
                 <td className="px-3 py-2 tabular-nums text-ink-soft">{r.externalId || '—'}</td>
                 <td className="px-3 py-2">{av.label('gender', r.gender)}</td>
                 <td className="whitespace-nowrap px-3 py-2">{r.school || '—'}</td>
@@ -169,7 +176,10 @@ export function Participants() {
           </tbody>
         </table>
       </div>
-      {list.length > 500 && <p className="text-[13px] text-ink-soft">{t('list.more', { n: list.length })}</p>}
+      {pager}
+      <RecordPanel open={!!panel.open} onClose={() => panel.show(null)} title={t('panel.participant')}>
+        {panel.open && <Participant key={panel.open} personId={panel.open} inPanel />}
+      </RecordPanel>
     </div>
   )
 }

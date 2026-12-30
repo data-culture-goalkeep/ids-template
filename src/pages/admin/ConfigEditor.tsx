@@ -3,6 +3,8 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedChanges } from '../../lib/unsaved'
+import { usePaged } from '../../components/ListTools'
 import { saveRows, useRows, uuid, type Change, type Where } from '../../lib/store'
 import { qc } from '../../lib/queryClient'
 import { Badge, Button, Checkbox, Field, Input, Notice, Select, Textarea } from '../../components/ui'
@@ -85,6 +87,10 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
   const [busy, setBusy] = useState(false)
   const changed = rows.filter(r => JSON.stringify(drafts[r.id]) !== JSON.stringify(draftOf(r)))
   const dirty = changed.length > 0 || added.length > 0
+  // Leaving with edited or added rows asks first; after a save the rows reload and nothing is dirty.
+  const { allow: usavedAllow } = useUnsavedChanges(canEdit && dirty)
+  const usaved = () => usavedAllow()
+  const { pageRows, pager, anchor } = usePaged(rows, `config-${rows[0]?.client_id ?? ''}`)
 
   function check(d: Record<string, string>) {
     const e: Record<string, string> = {}
@@ -137,7 +143,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
     try {
       await saveRows(changes)
       await qc.invalidateQueries({ queryKey: ['setup'] })
-      onMessage({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) })
+      usaved(); onMessage({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) })
     } catch (x: any) { onMessage({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 
@@ -161,8 +167,9 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
   return (
     <div className="space-y-3">
       {rows.length === 0 && added.length === 0 && <Notice>{t('adm.empty')}</Notice>}
+      {anchor}
       <ul className="space-y-3" data-config-rows>
-        {rows.map(r => (
+        {pageRows.map(r => (
           <li key={r.id} className="rounded-lg border border-line bg-white p-4">
             <div className="mb-2 flex items-center gap-2">
               <h3 className="mr-auto font-medium">{rowTitle(r) || '—'}</h3>
@@ -185,6 +192,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
           </li>
         ))}
       </ul>
+      {pager}
       {canEdit && (
         <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
           <Button type="button" onClick={save} disabled={!dirty || busy}>{busy ? t('common.saving') : t('adm.saveList')}</Button>

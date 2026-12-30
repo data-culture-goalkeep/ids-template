@@ -1,3 +1,4 @@
+import { UnsavedProvider } from '../lib/unsaved'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarCheck, ClipboardList, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useSession } from '../lib/session'
@@ -24,11 +25,11 @@ export function useModules(): Mod[] {
   const t = useT()
   return [
     { key: 'core', path: '/', icon: Users, title: t('mod.participants'),
-      tabs: [{ to: '/', label: t('nav.all'), end: true }, { to: '/enroll', label: t('nav.enroll') }] },
+      tabs: [{ to: '/', label: t('nav.all'), end: true, match: /^\/participant\// }, { to: '/enroll', label: t('nav.enroll') }] },
     { key: 'delivery', path: '/sessions', icon: CalendarCheck, title: t('mod.sessions'),
-      tabs: [{ to: '/sessions', label: t('nav.sessions'), end: true }, { to: '/sessions/new', label: t('nav.logSession') }] },
+      tabs: [{ to: '/sessions', label: t('nav.sessions'), end: true, match: /^\/sessions\/(?!new$)[^/]+$/ }, { to: '/sessions/new', label: t('nav.logSession') }] },
     { key: 'education', path: '/assessments', icon: ClipboardList, title: t('mod.assessments'),
-      tabs: [{ to: '/assessments', label: t('nav.rounds'), end: true }] },
+      tabs: [{ to: '/assessments', label: t('nav.rounds'), match: /^\/assessments/ }] },
     ...MORE_MODULES(t),
     { key: 'admin', path: '/admin', icon: Settings, title: t('mod.admin'), group: 'admin',
       tabs: [{ to: '/admin/access', label: t('adm.modulesAccess'), match: /^\/admin\/?$/ }, { to: '/admin/lists', label: t('adm.lists') },
@@ -147,11 +148,11 @@ function Shell() {
             <button onClick={signOut} className="min-h-9 text-[13px] text-white/80 underline-offset-2 hover:underline">{t('app.signOut', { name: appUser?.display_name ?? '' })}</button>
           </div>
           <nav aria-label={current.title} className="mx-auto flex w-full min-w-0 max-w-5xl gap-6 overflow-x-auto px-4">
-            {current.tabs.map((x, i) => <NavLink key={x.to} to={x.to} end={x.end} className={({ isActive }) => tab({ isActive: isActive || !!x.match?.test(pathname) })}>{i + 1} · {x.label}</NavLink>)}
+            {current.tabs.map(x => { const on = !!x.match?.test(pathname); return <NavLink key={x.to} to={x.to} end={x.end} {...(on ? { 'aria-current': 'page' as const } : {})} className={({ isActive }) => tab({ isActive: isActive || on })}>{x.label}</NavLink> })}
           </nav>
         </header>
         {OFFLINE && <SyncStatus />}
-        <div className="mx-auto w-full max-w-5xl px-4 py-6">{none ? <NoModules funder={!!appUser?.roles.includes('funder_viewer')} /> : <Outlet />}</div>
+        <div className="mx-auto w-full max-w-5xl px-4 py-6">{none ? <NoModules funder={!!appUser?.roles.includes('funder_viewer')} /> : <UnsavedProvider><Outlet /></UnsavedProvider>}</div>
       </SidebarInset>
     </>
   )

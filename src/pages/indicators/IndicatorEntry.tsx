@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { fmtValue, reportableMonths, saveMonth, targetFor, valueProblem, type Indicator, type Month, type Outcome, type Target, type Value } from '../../lib/indicators'
@@ -72,6 +73,7 @@ function MonthForm({ month, siteId, siteName, list, outcomes, targets, existing,
   const [notes, setNotes] = useState<Record<string, string>>(() => Object.fromEntries(list.map(i => [i.id, byInd(existing, i.id)?.note ?? ''])))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
 
   const statuses = new Set(existing.map(v => v.status ?? 'draft'))
   const status = !existing.length ? null : statuses.has('rejected') ? 'rejected' : statuses.has('draft') ? 'draft' : statuses.has('submitted') ? 'submitted' : 'verified'
@@ -91,6 +93,7 @@ function MonthForm({ month, siteId, siteName, list, outcomes, targets, existing,
     setBusy(true)
     try {
       const n = await saveMonth(list.map(i => ({ indicator: i, raw: raw[i.id], note: notes[i.id], existing: byInd(existing, i.id) })), next, { clientId: appUser!.client_id, month, siteId, programId })
+      saved()
       setMsg({ kind: 'success', text: t(`ind.saved.${next}`, { n, school: siteName, month: month.name }) })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
@@ -98,7 +101,8 @@ function MonthForm({ month, siteId, siteName, list, outcomes, targets, existing,
   const groups = [...outcomes.map(o => ({ o, items: list.filter(i => i.outcome_id === o.id) })), { o: null as Outcome | null, items: list.filter(i => !i.outcome_id) }].filter(g => g.items.length)
   const dir = (i: Indicator) => i.direction === 'lower_is_better' ? '≤' : i.direction === 'higher_is_better' ? '≥' : ''
   return (
-    <div className="space-y-4">
+    <div {...bind} className="space-y-4">
+      {guard}
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-semibold">{siteName} · {month.name}</h2>
         {status ? <Badge value={status} label={av.label('value_status', status)} /> : <span className="text-[14px] text-ink-soft">{t('ind.notStarted')}</span>}

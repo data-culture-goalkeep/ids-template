@@ -7,7 +7,7 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { elapsed, inr, totals, type BudgetLine, type Grant, type Org, type Txn } from '../../lib/grants'
-import { ButtonLink, Notice } from '../../components/ui'
+import { ButtonLink, LastUpdated, Notice, latest } from '../../components/ui'
 
 /** Each grant: what was approved, received and spent, how fast it is being spent, and each budget line against its budget. */
 export function GrantsOverview() {
@@ -28,7 +28,7 @@ export function GrantsOverview() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto"><h1 className="text-2xl font-bold">{t('grt.title')}</h1><p className="text-ink-soft">{t('grt.sub')}</p></div>
+        <div className="mr-auto"><h1 className="text-2xl font-bold">{t('grt.title')}</h1><p className="text-ink-soft">{t('grt.sub')}</p><LastUpdated at={latest(txns.data)} /></div>
         {access('finance') === 'editable' && <ButtonLink to="/grants/new">{t('nav.recordTxn')}</ButtonLink>}
       </div>
       {pending > 0 && <Notice>{t('grt.pending', { n: pending })} <Link className="underline" to="/grants/transactions?status=submitted">{t('grt.review')}</Link></Notice>}

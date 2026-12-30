@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, TriangleAlert } from 'lucide-react'
 import { useSession } from '../../lib/session'
-import { useAllowedValues, useSetup } from '../../lib/data'
+import { useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
+import { LastUpdated, latest } from '../../components/ui'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
@@ -25,6 +26,9 @@ export function IndicatorOverview() {
   const inds = useRows<Indicator>('indicator', { client_id, status: 'active' }, { enabled: !!client_id })
   const targets = useRows<Target>('target', { client_id }, { enabled: !!client_id })
   const vals = useRows<Value>('indicator_value', { client_id }, { enabled: !!client_id })
+  const enr = useEnrollments(client_id, setup.data?.currentYear?.id)
+  // Children enrolled at each school this year: the weights for program-wide percentages.
+  const kids = useMemo(() => { const m = new Map<string, number>(); for (const e of enr.data ?? []) if (e.status === 'active' && e.person.site_id) m.set(e.person.site_id, (m.get(e.person.site_id) ?? 0) + 1); return m }, [enr.data])
   const { access, isLoading } = useModuleAccess()
 
   const ms = useMemo(() => reportableMonths(months.data ?? []), [months.data])
@@ -57,6 +61,7 @@ export function IndicatorOverview() {
         <div className="mr-auto">
           <h1 className="text-2xl font-bold">{t('ind.title')}</h1>
           <p className="text-ink-soft">{t('ind.sub')}</p>
+          <LastUpdated at={latest(here)} />
         </div>
         <div className="w-48"><Field label={t('f.month')}>
           <Lookup label={t('f.month')} value={month.id} options={ms.map(m => ({ value: m.id, label: m.name }))} onChange={v => setParams({ month: v }, { replace: true })} />
@@ -91,7 +96,7 @@ export function IndicatorOverview() {
               <tbody>
                 {list.map(i => {
                   const tgt = targetFor(targets.data ?? [], i.id, null, month.start_date)
-                  const nums = sites.map(s => cell(i.id, s.id)?.value).filter((v): v is number => v != null)
+                  const nums = sites.flatMap(s => { const v = cell(i.id, s.id)?.value; return v == null ? [] : [{ value: v, weight: kids.get(s.id) }] })
                   const all = combine(nums, i.unit)
                   const allTarget = tgt == null ? null : i.unit === 'count' || i.unit === 'inr' ? tgt * sites.length : tgt
                   return (
@@ -101,7 +106,7 @@ export function IndicatorOverview() {
                       {sites.map(s => {
                         const v = cell(i.id, s.id), st = targetFor(targets.data ?? [], i.id, s.id, month.start_date)
                         return (
-                          <td key={s.id} className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                          <td key={s.id} className="whitespace-nowrap px-3 py-2 text-right tabular-nums" title={i.unit === 'percent' && v?.value != null ? t('ind.ofChildren', { v: fmtValue(v.value, i.unit), n: kids.get(s.id) ?? 0 }) : undefined}>
                             {fmtValue(v?.value, i.unit)} {mark(meets(v?.value, st, i.direction))}
                             {v && v.status !== 'verified' && <span className="block text-[12px] text-ink-soft">{av.label('value_status', v.status)}</span>}
                           </td>

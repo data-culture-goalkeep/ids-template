@@ -10,6 +10,14 @@ import { useModuleAccess } from '../../lib/modules'
 import { COUNTS_AS_THERE, saveSession, sessionSchema, type Attendance, type Session, type SessionForm } from '../../lib/sessions'
 import { Button, ButtonLink, Field, Input, MARK_TONES, Notice, Section, Segmented, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { useUnsavedChanges } from '../../lib/unsaved'
+import { usePaged } from '../../components/ListTools'
+
+/** Unsaved attendance is kept on the device until it's saved, so a closed tab or a flat battery doesn't lose 60 marks. */
+type Draft = { form: SessionForm; marks: Record<string, string>; at: string }
+const draftKey = (id: string | undefined) => `ids.draft.session.${id ?? 'new'}`
+const readDraft = (id: string | undefined): Draft | null => { try { return JSON.parse(localStorage.getItem(draftKey(id)) ?? 'null') } catch { return null } }
+const writeDraft = (id: string | undefined, d: Draft | null) => { try { d ? localStorage.setItem(draftKey(id), JSON.stringify(d)) : localStorage.removeItem(draftKey(id)) } catch { /* storage unavailable */ } }
 
 const LISTS = ['session_status', 'session_mode', 'attendance_status']
 /** The marks shown on the roster, in list order; "partial" stays available in the data but is rare enough to leave off the phone screen. */
@@ -54,15 +62,18 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
 
   const classes = cohorts.filter(c => c.time_period_id === year.id || c.id === session?.cohort_id)
   const classOptions = classes.map(c => ({ value: c.id, label: c.name, hint: sites.find(s => s.id === c.site_id)?.name }))
-  const [form, setForm] = useState<SessionForm>(() => ({
+  const [draft] = useState(() => canEdit ? readDraft(session?.id) : null)
+  const [restored, setRestored] = useState(!!draft)
+  const [touched, setTouched] = useState(!!draft)
+  const [form, setForm] = useState<SessionForm>(() => draft?.form ?? ({
     cohort_id: session?.cohort_id ?? params.get('class') ?? '', status: session?.status ?? 'held',
     date: session?.held_on ?? session?.planned_on ?? todayIso(), topic: session?.topic ?? '', subject_id: session?.subject_id ?? '',
     mode: session?.mode ?? 'in_person', duration_minutes: session?.duration_minutes != null ? String(session.duration_minutes) : session ? '' : String(defaultMinutes), cancel_reason: session?.cancel_reason ?? '',
   }))
-  const set = (k: keyof SessionForm) => (v: string) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k: keyof SessionForm) => (v: string) => { setTouched(true); setForm(f => ({ ...f, [k]: v })) }
   // The default length (an Admin setting) may arrive after the form opens: apply it to a new session not yet edited.
   const [touchedLen, setTouchedLen] = useState(false)
-  useEffect(() => { if (!session && !touchedLen) setForm(f => ({ ...f, duration_minutes: String(defaultMinutes) })) }, [defaultMinutes, session, touchedLen])
+  useEffect(() => { if (!session && !touchedLen && !draft) setForm(f => ({ ...f, duration_minutes: String(defaultMinutes) })) }, [defaultMinutes, session, touchedLen, draft])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -77,12 +88,18 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
   }, [enr.data, form.cohort_id, form.date, attendance, t])
 
   // A new held session starts with everyone present: the quickest path is to tap only the absentees.
-  const [marks, setMarks] = useState<Record<string, string>>(() => Object.fromEntries(attendance.map(a => [a.person_id, a.status ?? ''])))
+  const [marks, setMarksRaw] = useState<Record<string, string>>(() => draft?.marks ?? Object.fromEntries(attendance.map(a => [a.person_id, a.status ?? ''])))
+  const setMarks: typeof setMarksRaw = v => { setTouched(true); setMarksRaw(v) }
   useEffect(() => {
     if (session) return
-    setMarks(m => Object.fromEntries(roster.map(r => [r.id, m[r.id] ?? 'present'])))
+    setMarksRaw(m => Object.fromEntries(roster.map(r => [r.id, m[r.id] ?? 'present'])))
   }, [roster, session])
+  // Keep the draft on the device while there are unsaved changes.
+  useEffect(() => { if (touched && canEdit) writeDraft(session?.id, { form, marks, at: new Date().toISOString() }) }, [touched, form, marks, session, canEdit])
+  const { guard, allow } = useUnsavedChanges(touched && canEdit)
+  const discardDraft = () => { writeDraft(session?.id, null); allow(); nav(0) }
 
+  const { pageRows: rosterPage, pager, anchor } = usePaged(roster, 'attendance', [form.cohort_id])
   const held = form.status === 'held'
   const cls = cohorts.find(c => c.id === form.cohort_id)
   const markOptions = av.options('attendance_status').filter(o => ROSTER_MARKS.includes(o.value))
@@ -105,6 +122,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
     setBusy(true)
     try {
       await saveSession(form, held ? rosterMarks : {}, { session, attendance }, { clientId: client_id, programId: cls?.program_id ?? null, siteId: cls?.site_id ?? null })
+      writeDraft(session?.id, null); allow()
       nav(`/sessions?saved=1&class=${form.cohort_id}`)
     } catch (x: any) { setSaveError(x.message ?? String(x)) } finally { setBusy(false) }
   }
@@ -117,7 +135,9 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="text-ink-soft">{cls ? `${sites.find(s => s.id === cls.site_id)?.name ?? ''} · ${years.find(y => y.id === cls.time_period_id)?.name ?? ''}` : t('ses.pickClass')}</p>
       </div>
+      {guard}
       {readOnly && <Notice>{t('mod.readOnly')}</Notice>}
+      {restored && draft && <Notice>{t('ses.draftRestored', { when: new Date(draft.at).toLocaleString() })} <button type="button" className="ml-1 font-medium underline" onClick={() => { setRestored(false); discardDraft() }}>{t('ses.discardDraft')}</button></Notice>}
 
       <fieldset disabled={readOnly || busy} className="space-y-4">
         <Section title={t('ses.details')}>
@@ -154,7 +174,11 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
           <section className="rounded-lg border border-line bg-white p-4 sm:p-5" aria-labelledby="roster-h">
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <h2 id="roster-h" className="mr-auto text-base font-semibold">{t('ses.attendance')}</h2>
-              {!readOnly && <Button type="button" variant="quiet" onClick={() => setMarks(m => ({ ...m, ...Object.fromEntries(roster.map(r => [r.id, 'present'])) }))}>{t('ses.allPresent')}</Button>}
+              {!readOnly && <>
+                <Button type="button" variant="quiet" onClick={() => setMarks(m => ({ ...m, ...Object.fromEntries(roster.map(r => [r.id, 'present'])) }))}>{t('ses.allPresent')}</Button>
+                <Button type="button" variant="quiet" onClick={() => setMarks(m => ({ ...m, ...Object.fromEntries(roster.map(r => [r.id, 'absent'])) }))}>{t('ses.allAbsent')}</Button>
+                <Button type="button" variant="link" onClick={() => setMarks(m => ({ ...m, ...Object.fromEntries(roster.map(r => [r.id, ''])) }))}>{t('ses.clearMarks')}</Button>
+              </>}
             </div>
             <p className="mb-3 text-[15px] tabular-nums" aria-live="polite">
               {markOptions.map(o => `${tally(o.value)} ${o.label}`).join(' · ')}
@@ -162,9 +186,10 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
               {' · '}{t('ses.headcount', { n: Object.values(rosterMarks).filter(m => COUNTS_AS_THERE.has(m)).length })}
             </p>
             {e('roster') && <p role="alert" data-error tabIndex={-1} className="mb-3 text-[14px] text-alert">{t('v.unmarked', { n: unmarked })}</p>}
+            {anchor}
             {roster.length === 0 ? <Notice>{t('ses.emptyClass')}</Notice> : (
               <ul className="divide-y divide-line">
-                {roster.map(r => (
+                {rosterPage.map(r => (
                   <li key={r.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_22rem] sm:items-center">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{r.name}</p>
@@ -176,6 +201,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
                 ))}
               </ul>
             )}
+            {pager}
           </section>
         )}
       </fieldset>

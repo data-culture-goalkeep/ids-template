@@ -1,5 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
+import { useT } from '../lib/i18n'
 import { ChevronDown, Check, Search } from 'lucide-react'
 import type { Option } from '../lib/data'
 
@@ -153,3 +154,14 @@ export function Progress({ done, total, label }: { done: number; total: number; 
     </div>
   )
 }
+
+/** "Last updated 30 Dec 2026, 6:30 pm" under a page title, so readers know how fresh the numbers are. Nothing if no date. */
+export function LastUpdated({ at }: { at: string | null | undefined }) {
+  const t = useT()
+  if (!at) return null
+  const d = new Date(at)
+  return <p className="text-[13px] text-ink-soft">{t('common.lastUpdated', { when: `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` })}</p>
+}
+
+/** The newest updated_at among some rows. */
+export const latest = (rows: object[] | undefined) => (rows ?? []).map(r => (r as { updated_at?: string | null }).updated_at).filter((x): x is string => !!x).sort().at(-1)

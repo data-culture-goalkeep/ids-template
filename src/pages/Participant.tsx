@@ -30,8 +30,10 @@ function useSynced() {
   return useHasSynced()
 }
 
-export function Participant() {
-  const { personId = '' } = useParams()
+/** A participant's record. `personId` and `inPanel` are set when it opens in the side panel over the list. */
+export function Participant({ personId: given, inPanel }: { personId?: string; inPanel?: boolean } = {}) {
+  const { personId: fromUrl = '' } = useParams()
+  const personId = given ?? fromUrl
   const [params] = useSearchParams()
   const { appUser } = useSession()
   const { lang } = useLang()
@@ -67,7 +69,7 @@ export function Participant() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link to="/" className="text-forest underline-offset-2 hover:underline">{t('person.back')}</Link></p>
+      {!inPanel && <p><Link to="/" className="text-forest underline-offset-2 hover:underline">{t('person.back')}</Link></p>}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{pii.full_name ?? t('common.unnamed')}</h1>
         {current && <Badge value={current.status} label={av.label('enrollment_status', current.status)} />}

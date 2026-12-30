@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { useT } from '../../lib/i18n'
+import { useUnsavedChanges } from '../../lib/unsaved'
 import { saveRows, useRows, uuid, type Change } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { qc } from '../../lib/queryClient'
@@ -82,6 +83,9 @@ function ListEditor({ list, rows, clientId, onMessage: setMsg, canEdit }: { list
   const isChanged = (r: Row) => JSON.stringify(drafts[r.id]) !== JSON.stringify(draftOf(r))
   const changedRows = rows.filter(isChanged)
   const dirty = changedRows.length > 0 || added.length > 0
+  // Leaving with edited or added rows asks first; after a save the rows reload and nothing is dirty.
+  const { allow: usavedAllow } = useUnsavedChanges(canEdit && dirty)
+  const usaved = () => usavedAllow()
   const set = (id: string, k: keyof Draft, v: string | boolean) => setDrafts(d => ({ ...d, [id]: { ...d[id], [k]: v } }))
   const setNew = (key: string, k: string, v: string | boolean) => setAdded(a => a.map(x => x.key === key ? { ...x, [k]: v, ...(k === 'label_en' ? { value: slug(String(v)) } : {}) } : x))
 
@@ -114,7 +118,7 @@ function ListEditor({ list, rows, clientId, onMessage: setMsg, canEdit }: { list
       await saveRows(changes)
       await qc.invalidateQueries({ queryKey: ['allowed_value'] })
       setAdded([])
-      setMsg({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) })
+      usaved(); setMsg({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 

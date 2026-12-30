@@ -6,7 +6,7 @@ export type Outcome = { id: string; code: string | null; name: string; sort_orde
 export type Indicator = { id: string; code: string | null; name: string; definition: string | null; unit: string | null; direction: string | null
   data_source: string | null; outcome_id: string | null; program_id: string | null; status: string | null; attributes: { sort?: number } | null }
 export type Value = { id: string; indicator_id: string; time_period_id: string; site_id: string | null; cohort_id: string | null; value: number | null
-  status: string | null; note: string | null; last_updated_by: string | null; created_by: string | null }
+  status: string | null; note: string | null; last_updated_by: string | null; created_by: string | null; updated_at?: string | null }
 export type Target = { id: string; indicator_id: string; site_id: string | null; time_period_id: string | null; applies_to_all: boolean | null
   period_start: string | null; period_end: string | null; target_value: number | null }
 export type Month = { id: string; name: string; start_date: string; end_date: string }
@@ -21,11 +21,17 @@ export function meets(v: number | null | undefined, target: number | null, direc
   if (v == null || target == null || direction === 'neutral') return null
   return direction === 'lower_is_better' ? v <= target : v >= target
 }
-/** Programme-wide figure for a month: counts add up across schools; percentages and scores are averaged. */
-export function combine(values: number[], unit: string | null) {
+/**
+ * Program-wide figure for a month. Counts and money add up across schools. Percentages and scores are weighted by each
+ * school's enrolled children, so a school of 200 counts four times a school of 50 (a plain average would mislead).
+ * A school with no weight known counts once.
+ */
+export function combine(values: { value: number; weight?: number | null }[], unit: string | null) {
   if (!values.length) return null
-  const sum = values.reduce((a, b) => a + b, 0)
-  return unit === 'count' || unit === 'inr' ? sum : Math.round((sum / values.length) * 10) / 10
+  if (unit === 'count' || unit === 'inr') return values.reduce((a, b) => a + b.value, 0)
+  const w = values.map(v => (v.weight && v.weight > 0 ? v.weight : 1))
+  const total = w.reduce((a, b) => a + b, 0)
+  return Math.round((values.reduce((a, v, i) => a + v.value * w[i], 0) / total) * 10) / 10
 }
 export const fmtValue = (v: number | null | undefined, unit: string | null) => v == null ? '—' : unit === 'percent' ? `${v}%` : unit === 'inr' ? `₹${v.toLocaleString('en-IN')}` : v.toLocaleString('en-IN')
 

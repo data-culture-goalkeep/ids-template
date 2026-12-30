@@ -3,6 +3,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { saveRows, todayIso, useRows, uuid } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import type { Assessment, Round, Tool } from '../../lib/assessments'
@@ -57,6 +58,7 @@ function RoundRow({ round, tool, entered, av, canEdit }: { round: Round; tool?: 
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind: ub, saved: usaved } = useUnsavedForm(canEdit)
   const changed = v.status !== round.status || v.window_start !== (round.window_start ?? '') || v.window_end !== (round.window_end ?? '')
 
   async function save() {
@@ -66,12 +68,12 @@ function RoundRow({ round, tool, entered, av, canEdit }: { round: Round; tool?: 
     setBusy(true)
     try {
       await saveRows([{ table: 'assessment_round', op: 'update', row: { id: round.id, ...v } }])
-      setMsg({ kind: 'success', text: t('adm.roundSaved', { round: round.label }) })
+      usaved(); setMsg({ kind: 'success', text: t('adm.roundSaved', { round: round.label }) })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 
   return (
-    <div className="rounded-lg border border-line bg-white p-4">
+    <div {...ub} className="rounded-lg border border-line bg-white p-4">
       <div className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-1">
         <div className="mr-auto">
           <h3 className="font-semibold">{round.label}</h3>
@@ -110,6 +112,7 @@ function NewRound({ tools, rounds, years, av, cohorts, programId }: {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind: ub, saved: usaved } = useUnsavedForm()
   const set = (k: keyof typeof v) => (x: string) => setV(o => {
     const n = { ...o, [k]: x }
     // Suggest a label from the round type and year until someone types their own.
@@ -128,13 +131,13 @@ function NewRound({ tools, rounds, years, av, cohorts, programId }: {
     setBusy(true)
     try {
       await saveRows([{ table: 'assessment_round', op: 'insert', row: { id: uuid(), client_id: appUser!.client_id, ...v, label: v.label.trim(), cohort_id: v.cohort_id || null, program_id: programId, source_system: 'app' } }])
-      setMsg({ kind: 'success', text: t('adm.roundAdded', { round: v.label.trim() }) }); setV(blank); setOpen(false)
+      usaved(); setMsg({ kind: 'success', text: t('adm.roundAdded', { round: v.label.trim() }) }); setV(blank); setOpen(false)
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
   const e = (k: string) => errors[k] ? t(errors[k]) : undefined
   if (!open) return <div className="space-y-3">{msg && <Notice kind={msg.kind}>{msg.text}</Notice>}<Button type="button" onClick={() => setOpen(true)}>{t('adm.addRound')}</Button></div>
   return (
-    <section className="rounded-lg border border-forest/40 bg-white p-4" aria-labelledby="new-round-h">
+    <section {...ub} className="rounded-lg border border-forest/40 bg-white p-4" aria-labelledby="new-round-h">
       <h2 id="new-round-h" className="mb-3 text-lg font-semibold">{t('adm.addRound')}</h2>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t('adm.tool')} required error={e('assessment_tool_id')}>

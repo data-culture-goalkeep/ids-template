@@ -3,6 +3,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { saveRows, useRows, uuid, type Change } from '../../lib/store'
 import { qc } from '../../lib/queryClient'
 import { Button, Checkbox, Field, Input, Notice, Select } from '../../components/ui'
@@ -35,6 +36,7 @@ function SettingForm({ settingKey, title, intro, kind, list, min, max, unit, fal
   const [num, setNum] = useState(typeof current === 'number' ? String(current) : '')
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const { bind: ub, saved: usaved } = useUnsavedForm(canEdit)
   const value = kind === 'checks' ? checks : num === '' ? null : Number(num)
   const dirty = JSON.stringify(value) !== JSON.stringify(current)
 
@@ -52,12 +54,12 @@ function SettingForm({ settingKey, title, intro, kind, list, min, max, unit, fal
     try {
       await saveRows([change])
       await qc.invalidateQueries({ queryKey: ['setup'] })
-      setMsg({ kind: 'success', text: t('adm.settingSaved') })
+      usaved(); setMsg({ kind: 'success', text: t('adm.settingSaved') })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) }
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-line bg-white p-4" aria-labelledby={`s-${settingKey}`}>
+    <section {...ub} className="space-y-3 rounded-lg border border-line bg-white p-4" aria-labelledby={`s-${settingKey}`}>
       <div>
         <h2 id={`s-${settingKey}`} className="text-lg font-semibold">{title}</h2>
         <p className="text-[14px] text-ink-soft">{intro}</p>
@@ -117,6 +119,7 @@ function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma
   const [grid, setGrid] = useState<Record<string, string>>(start)
   const [pd, setPd] = useState<Record<string, boolean>>(startPd)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const { bind: ub2, saved: usaved2 } = useUnsavedForm(canEdit)
   const dirty = JSON.stringify(grid) !== JSON.stringify(start) || JSON.stringify(pd) !== JSON.stringify(startPd)
   // Admins always keep Admin, so nobody can lock the organization out of its own settings.
   const locked = (role: Role, m: string) => role.name === 'admin' && m === 'admin'
@@ -129,12 +132,12 @@ function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma
       if (row && (row.access !== grid[k] || !!row.can_see_personal_data !== pd[r.id])) changes.push({ table: 'role_module_access', op: 'update', row: { id: row.id, access: grid[k], can_see_personal_data: pd[r.id] } })
       if (!row && grid[k] !== 'hidden') changes.push({ table: 'role_module_access', op: 'insert', row: { id: uuid(), client_id, role_id: r.id, module: m.value, access: grid[k], can_see_personal_data: pd[r.id], source_system: 'app' } })
     }
-    try { await saveRows(changes); setMsg({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) }) }
+    try { await saveRows(changes); usaved2(); setMsg({ kind: 'success', text: t('adm.listSaved', { n: changes.length }) }) }
     catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) }
   }
 
   return (
-    <section className="space-y-3" aria-labelledby="acc-h">
+    <section {...ub2} className="space-y-3" aria-labelledby="acc-h">
       <div>
         <h2 id="acc-h" className="text-lg font-semibold">{t('adm.access')}</h2>
         <p className="text-[14px] text-ink-soft">{t('adm.accessSub')}</p>

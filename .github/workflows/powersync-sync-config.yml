@@ -23,7 +23,7 @@ jobs:
         id: token
         run: |
           if [ -z "$PS_ADMIN_TOKEN" ]; then echo "POWERSYNC_ADMIN_TOKEN is not set; skipping deploy."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.token.outputs.ok == 'true'
         with: { node-version: 22 }
       - name: Preview the change

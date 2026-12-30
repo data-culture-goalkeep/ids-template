@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { TXN_KINDS, inr, saveTxn, totals, txnProblems, type BudgetLine, type Grant, type Org, type Txn, type TxnForm } from '../../lib/grants'
@@ -26,6 +27,7 @@ export function RecordTxn() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
   const sum = useMemo(() => totals(txns.data ?? []), [txns.data])
   const set = (k: keyof TxnForm) => (v: string) => { setF(x => ({ ...x, [k]: v, ...(k === 'grant_id' ? { budget_line_id: '' } : {}) })); setErrors(({ [k]: _, ...rest }) => rest) }
 
@@ -44,13 +46,15 @@ export function RecordTxn() {
     setBusy(true)
     try {
       await saveTxn(f, client_id!, over)
+      saved()
       setMsg({ kind: 'success', text: t('grt.saved', { amount: inr(Number(f.amount)) }) })
       setF({ ...blank, kind: f.kind, grant_id: f.grant_id, transacted_on: f.transacted_on })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div {...bind} className="mx-auto max-w-3xl space-y-4">
+      {guard}
       <p><Link to="/grants" className="text-forest underline-offset-2 hover:underline">{t('grt.back')}</Link></p>
       <div><h1 className="text-2xl font-bold">{t('nav.recordTxn')}</h1><p className="text-ink-soft">{t('grt.recordSub')}</p></div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

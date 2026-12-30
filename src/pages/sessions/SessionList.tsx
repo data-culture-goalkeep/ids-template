@@ -8,7 +8,8 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import type { Session } from '../../lib/sessions'
-import { Badge, Button, Field, Notice, Select } from '../../components/ui'
+import { Badge, ButtonLink, Field, Notice, Select } from '../../components/ui'
+import { FilterSummary, usePaged } from '../../components/ListTools'
 import { Lookup } from '../../components/Lookup'
 
 export function SessionList() {
@@ -39,6 +40,9 @@ export function SessionList() {
     .filter(s => classes.some(c => c.id === s.cohort_id) && (!cls || s.cohort_id === cls) && (!status || s.status === status))
     .map(s => ({ ...s, date: s.held_on ?? s.planned_on }))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), [sessions.data, classes, cls, status])
+  const yearTotal = useMemo(() => (sessions.data ?? []).filter(s => classes.some(c => c.id === s.cohort_id)).length, [sessions.data, classes])
+  const { pageRows, pager, anchor } = usePaged(rows, 'sessions', [cls, status])
+  const pickClass = (v: string) => { setCls(v); setParams(v ? { class: v } : {}, { replace: true }) }
 
   if (setup.isLoading || sessions.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
   if (sessions.error) return <Notice kind="error">{t('ses.loadError', { msg: sessions.error.message })}</Notice>
@@ -55,30 +59,35 @@ export function SessionList() {
           <h1 className="text-2xl font-bold">{t('ses.title')}</h1>
           <p className="text-ink-soft">{t('ses.count', { n: rows.length, year: year?.name ?? '' })}</p>
         </div>
-        {canEdit && <Link to={`/sessions/new${cls ? `?class=${cls}` : ''}`}><Button>{t('nav.logSession')}</Button></Link>}
+        {canEdit && <ButtonLink to={`/sessions/new${cls ? `?class=${cls}` : ''}`}>{t('nav.logSession')}</ButtonLink>}
       </div>
       {saved && <Notice kind="success">{t('ses.saved')}</Notice>}
       <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
         <Field label={t('f.class')}>
           <Lookup label={t('f.class')} value={cls} allLabel={t('ses.allClasses')} options={classes.map(c => ({ value: c.id, label: c.name }))}
-            onChange={v => { setCls(v); setParams(v ? { class: v } : {}, { replace: true }) }} />
+            onChange={pickClass} />
         </Field>
         <Field label={t('f.status')}>
           <Select value={status} placeholder={t('list.anyStatus')} options={av.options('session_status')} onChange={e => setStatus(e.target.value)} />
         </Field>
       </div>
 
+      <FilterSummary shown={rows.length} total={yearTotal} onReset={() => { pickClass(''); setStatus('') }} chips={[
+        ...(cls ? [{ label: `${t('f.class')}: ${className(cls)}`, onRemove: () => pickClass('') }] : []),
+        ...(status ? [{ label: `${t('f.status')}: ${av.label('session_status', status)}`, onRemove: () => setStatus('') }] : []),
+      ]} />
+      {anchor}
       {rows.length === 0 ? <Notice>{t('ses.none')}</Notice> : <>
         {/* Wide screens: a table */}
-        <div className="hidden overflow-hidden rounded-lg border border-line bg-white md:block">
+        <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full text-left text-[15px]">
-            <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr><th className="px-4 py-2 font-medium">{t('f.date')}</th><th className="px-4 py-2 font-medium">{t('f.class')}</th><th className="px-4 py-2 font-medium">{t('f.topic')}</th>
                 <th className="px-4 py-2 font-medium">{t('f.subject')}</th><th className="px-4 py-2 font-medium">{t('ses.attendance')}</th><th className="px-4 py-2 font-medium">{t('f.status')}</th>
                 <th className="w-10"><span className="sr-only">{t('common.view')}</span></th></tr>
             </thead>
             <tbody>
-              {rows.map(s => (
+              {pageRows.map(s => (
                 <tr key={s.id} className="relative border-b border-line last:border-0 hover:bg-paper">
                   {/* The date is the row's one link, stretched over the whole row. */}
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums"><Link to={`/sessions/${s.id}`} aria-label={t('ses.openSession', { cls: className(s.cohort_id), date: fmtDate(s.date) })} className="font-medium text-forest after:absolute after:inset-0">{fmtDate(s.date)}</Link></td>
@@ -95,7 +104,7 @@ export function SessionList() {
         </div>
         {/* Phones: one card per session, the whole card opens it */}
         <ul className="space-y-2 md:hidden">
-          {rows.map(s => (
+          {pageRows.map(s => (
             <li key={s.id}>
               <Link to={`/sessions/${s.id}`} className="block rounded-lg border border-line bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
@@ -108,6 +117,7 @@ export function SessionList() {
             </li>
           ))}
         </ul>
+        {pager}
       </>}
     </div>
   )

@@ -9,6 +9,7 @@ import { useModuleAccess } from '../../lib/modules'
 import { TXN_KINDS, inr, reviewTxn, type BudgetLine, type Grant, type Org, type Txn } from '../../lib/grants'
 import { Badge, Button, ButtonLink, Field, Input, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { FilterSummary, usePaged } from '../../components/ListTools'
 
 /** Every transaction, searchable, with review: someone other than the person who entered it approves it or sends it back. */
 export function Transactions() {
@@ -31,9 +32,6 @@ export function Transactions() {
   const [note, setNote] = useState('')
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
-  if (grants.isLoading || txns.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
-  if (access('finance') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
-  const canEdit = access('finance') === 'editable'
   const gName = (id: string | null) => grants.data?.find(g => g.id === id)?.name ?? '—'
   const lName = (id: string | null) => lines.data?.find(l => l.id === id)?.budget_head ?? ''
   const oName = (id: string | null) => orgs.data?.find(o => o.id === id)?.name ?? ''
@@ -41,6 +39,12 @@ export function Transactions() {
   const shown = (txns.data ?? []).filter(x => (TXN_KINDS as readonly string[]).includes(x.transaction_type) && (!grant || x.grant_id === grant) && (!kind || x.transaction_type === kind) && (!status || x.status === status)
     && (!needle || [x.attributes?.description, x.attributes?.reference, lName(x.budget_line_id), oName(x.organisation_id), String(x.amount)].some(v => v?.toLowerCase().includes(needle))))
   const sign = (x: Txn) => x.transaction_type === 'expense' ? -1 : 1
+  const all = (txns.data ?? []).filter(x => (TXN_KINDS as readonly string[]).includes(x.transaction_type))
+  const { pageRows, pager, anchor } = usePaged(shown, 'transactions', [grant, kind, status, q])
+  if (grants.isLoading || txns.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
+  if (access('finance') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
+  const canEdit = access('finance') === 'editable'
+
 
   async function review(x: Txn, s: 'verified' | 'rejected') {
     if (s === 'rejected' && !note.trim()) { setMsg({ kind: 'error', text: t('v.sendBackNote') }); return }
@@ -63,16 +67,23 @@ export function Transactions() {
         <Field label={t('grt.kind')}><Select value={kind} placeholder={t('stk.anyKind')} options={TXN_KINDS.map(k => ({ value: k, label: t(`grt.kind.${k}`) }))} onChange={e => setKind(e.target.value)} /></Field>
         <Field label={t('f.status')}><Select value={status} placeholder={t('list.anyStatus')} options={av.options('value_status').map(o => ({ ...o, label: t(`grt.status.${o.value}`) }))} onChange={e => setStatus(e.target.value)} /></Field>
       </div>
+      <FilterSummary shown={shown.length} total={all.length} onReset={() => { setGrant(''); setKind(''); setStatus(''); setQ('') }} chips={[
+        ...(q.trim() ? [{ label: `${t('cas.search')}: ${q.trim()}`, onRemove: () => setQ('') }] : []),
+        ...(grant ? [{ label: `${t('grt.grant')}: ${gName(grant)}`, onRemove: () => setGrant('') }] : []),
+        ...(kind ? [{ label: `${t('grt.kind')}: ${t(`grt.kind.${kind}`)}`, onRemove: () => setKind('') }] : []),
+        ...(status ? [{ label: `${t('f.status')}: ${t(`grt.status.${status}`)}`, onRemove: () => setStatus('') }] : []),
+      ]} />
+      {anchor}
       {shown.length === 0 ? <Notice>{t('grt.noTxns')}</Notice> : (
-        <div className="relative overflow-x-auto rounded-lg border border-line bg-white">
+        <div className="relative overflow-x-auto rounded-lg border border-line bg-white lg:overflow-clip">
           <table className="w-full min-w-[44rem] text-left text-[15px]">
-            <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr><th scope="col" className="px-4 py-2 font-medium">{t('f.date')}</th><th scope="col" className="px-3 py-2 font-medium">{t('grt.details')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('grt.grant')}</th><th scope="col" className="px-3 py-2 text-right font-medium">{t('grt.amount')}</th>
                 <th scope="col" className="px-4 py-2 font-medium">{t('f.status')}</th></tr>
             </thead>
             <tbody>
-              {shown.map(x => {
+              {pageRows.map(x => {
                 const mine = x.last_updated_by === appUser?.id
                 return (
                   <tr key={x.id} className="border-b border-line last:border-0 align-top">
@@ -108,6 +119,7 @@ export function Transactions() {
           </table>
         </div>
       )}
+      {pager}
     </div>
   )
 }

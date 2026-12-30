@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { enrollmentSchema, type EnrollmentForm } from '../lib/enrollment'
 import { useAllowedValues, type Cohort, type Site } from '../lib/data'
@@ -30,6 +31,9 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: P
     useForm<EnrollmentForm>({ resolver: zodResolver(enrollmentSchema), defaultValues: defaults })
   const t = useT()
   const site = watch('site_id'), status = watch('status'), consent = watch('consent_given')
+  const { guard, allow } = useUnsavedChanges(isDirty && !isSubmitting)
+  // Saving may move to another page; let that through, then guard again if the save didn't succeed.
+  const submit = async (v: EnrollmentForm) => { allow(); try { await onSubmit(v) } finally { allow(false) } }
 
   const grades = useMemo(() => [...new Set(cohorts.filter(c => c.site_id === site && c.time_period_id === yearId).map(c => c.grade).filter(Boolean) as string[])]
     .sort().map(g => ({ value: g, label: t('common.grade', { g }) })), [cohorts, site, yearId, t])
@@ -41,7 +45,8 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: P
   const statusOptions = mode === 'new' ? av.options('enrollment_status').filter(o => o.value === 'active') : av.options('enrollment_status')
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form noValidate onSubmit={handleSubmit(submit)} className="space-y-4">
+      {guard}
       <Section title={t('form.participant')}>
         <Field label={t('f.fullName')} required error={e('full_name')}><Input autoComplete="off" aria-invalid={!!e('full_name')} {...register('full_name')} /></Field>
         <Field label={t('f.externalId')} hint={t('f.externalIdHint')} error={e('external_id')}><Input {...register('external_id')} /></Field>

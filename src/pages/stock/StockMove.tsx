@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, moveProblems, saveMove, type Item, type MoveForm, type MoveKind, type Movement } from '../../lib/stock'
@@ -28,6 +29,7 @@ export function StockMove() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
   const onHand = useMemo(() => balances(moves.data ?? []), [moves.data])
   const set = (k: keyof MoveForm) => (v: string) => { setF(x => ({ ...x, [k]: v })); setErrors(({ [k]: _, ...rest }) => rest) }
 
@@ -45,13 +47,15 @@ export function StockMove() {
     setBusy(true)
     try {
       await saveMove(f, have ?? 0, client_id!)
+      saved()
       setMsg({ kind: 'success', text: t('stk.moveSaved', { item: item?.name ?? '' }) })
       setF({ ...blank, kind: f.kind, site: f.site, moved_on: f.moved_on })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div {...bind} className="mx-auto max-w-3xl space-y-4">
+      {guard}
       <p><Link to="/stock" className="text-forest underline-offset-2 hover:underline">{t('stk.back')}</Link></p>
       <div><h1 className="text-2xl font-bold">{t('nav.recordMove')}</h1><p className="text-ink-soft">{t('stk.moveSub')}</p></div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

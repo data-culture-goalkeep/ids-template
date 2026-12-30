@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { fmtDate, useEnrollments, useSetup } from '../../lib/data'
 import { useT } from '../../lib/i18n'
+import { useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, distribute, type Item, type Movement } from '../../lib/stock'
@@ -30,6 +31,7 @@ export function Distribute() {
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { bind, guard, saved } = useUnsavedForm()
 
   const cohort = setup.data?.cohorts.find(c => c.id === cls)
   const onHand = useMemo(() => balances(moves.data ?? []), [moves.data])
@@ -60,12 +62,14 @@ export function Distribute() {
     setBusy(true)
     try {
       const n = await distribute(item, cohort!.site_id!, given, on, client_id!)
+      saved()
       setMsg({ kind: 'success', text: t('stk.distributed', { n, item: it?.name ?? '' }) })
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div {...bind} className="mx-auto max-w-3xl space-y-4">
+      {guard}
       <p><Link to="/stock" className="text-forest underline-offset-2 hover:underline">{t('stk.back')}</Link></p>
       <div><h1 className="text-2xl font-bold">{t('nav.distribute')}</h1><p className="text-ink-soft">{t('stk.distSub')}</p></div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

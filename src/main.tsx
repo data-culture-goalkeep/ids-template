@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { qc } from './lib/queryClient'
 import './index.css'
@@ -73,13 +73,16 @@ function Gate() {
   )
 }
 
+// A data router, so screens can warn before someone leaves unsaved changes (useBlocker). Gate decides the routes.
+const router = createBrowserRouter([{ path: '*', element: <Gate /> }])
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
       <PowerSyncContext.Provider value={db as any}>
         <LangProvider>
           <SessionProvider>
-            <BrowserRouter><Gate /></BrowserRouter>
+            <RouterProvider router={router} />
           </SessionProvider>
         </LangProvider>
       </PowerSyncContext.Provider>

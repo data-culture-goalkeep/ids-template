@@ -10,6 +10,9 @@ import { useModuleAccess } from '../../lib/modules'
 import { daysBetween, isOverdue, nextDue, staffOptions, type Case, type FollowUp, type StaffUser } from '../../lib/cases'
 import { Badge, ButtonLink, Checkbox, Field, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { FilterSummary, usePaged } from '../../components/ListTools'
+import { RecordPanel, useRecordPanel } from '../../components/RecordPanel'
+import { CaseDetail } from './CaseDetail'
 
 const LISTS = ['case_status', 'case_type', 'risk_level']
 
@@ -59,6 +62,8 @@ export function CaseList() {
     .filter(r => (status === 'not_closed' ? r.c.status !== 'closed' : !status || r.c.status === status) && (!risk || r.c.risk_level === risk)
       && (!cls || r.c.cohort_id === cls) && (!owner || r.c.owner_user_id === owner) && (!overdueOnly || r.overdue) && matches(r))
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.next?.due_on ?? '9').localeCompare(b.next?.due_on ?? '9'))
+  const { pageRows, pager, anchor } = usePaged(shown, 'cases', [status, risk, cls, owner, overdueOnly, q])
+  const panel = useRecordPanel()
 
   if (setup.isLoading || cases.isLoading || fus.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
   if (access('case') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
@@ -104,12 +109,21 @@ export function CaseList() {
         <div className="sm:col-span-2 lg:col-span-4"><Checkbox checked={overdueOnly} onChange={e => setOverdueOnly(e.target.checked)} label={t('cas.overdueOnly')} /></div>
       </div>
 
+      <FilterSummary shown={shown.length} total={rows.length} onReset={() => { setStatus(''); setRisk(''); setCls(''); setOwner(''); setOverdueOnly(false); setQ('') }} chips={[
+        ...(q.trim() ? [{ label: `${t('cas.search')}: ${q.trim()}`, onRemove: () => setQ('') }] : []),
+        ...(status ? [{ label: `${t('f.status')}: ${status === 'not_closed' ? t('cas.notClosed') : av.label('case_status', status)}`, onRemove: () => setStatus('') }] : []),
+        ...(risk ? [{ label: `${t('f.risk')}: ${av.label('risk_level', risk)}`, onRemove: () => setRisk('') }] : []),
+        ...(cls ? [{ label: `${t('f.class')}: ${classes.find(c => c.id === cls)?.name ?? ''}`, onRemove: () => setCls('') }] : []),
+        ...(owner ? [{ label: `${t('f.owner')}: ${ownerName(owner)}`, onRemove: () => setOwner('') }] : []),
+        ...(overdueOnly ? [{ label: t('cas.overdueOnly'), onRemove: () => setOverdueOnly(false) }] : []),
+      ]} />
+      {anchor}
       {shown.length === 0 ? <Notice>{t('cas.none')}</Notice> : <>
         {/* Wide screens: a table with one column per field */}
-        <div className="hidden overflow-hidden rounded-lg border border-line bg-white md:block">
+        <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full table-fixed text-left text-[15px]">
             <colgroup><col className="w-[23%]" /><col className="w-[20%]" /><col className="w-[19%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[11%]" /><col className="w-[3%]" /></colgroup>
-            <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">{t('f.student')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('cas.colConcern')}</th>
@@ -121,13 +135,13 @@ export function CaseList() {
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ c, next, overdue, who }) => {
+              {pageRows.map(({ c, next, overdue, who }) => {
                 const name = who?.person.person_pii?.full_name ?? t('common.unnamed')
                 return (
                   <tr key={c.id} className="relative border-b border-line last:border-0 hover:bg-paper">
                     <td className="px-4 py-3">
                       {/* The name is the link; it stretches over the whole row so the row is clickable. */}
-                      <Link to={`/cases/${c.id}`} className="block truncate font-medium after:absolute after:inset-0">{name}</Link>
+                      <Link to={`/cases/${c.id}`} onClick={panel.openOnWide(c.id)} className="block truncate font-medium after:absolute after:inset-0">{name}</Link>
                       <span className="block truncate text-[13px] text-ink-soft">{who?.person.external_id ?? t('person.noId')} · {t('cas.openedOn', { date: fmtDate(c.opened_on) })}</span>
                     </td>
                     <td className="px-3 py-3">{av.label('case_type', c.case_type)}</td>
@@ -144,9 +158,9 @@ export function CaseList() {
         </div>
         {/* Phones: one card per case */}
         <ul className="space-y-2 md:hidden">
-          {shown.map(({ c, next, overdue, who }) => (
+          {pageRows.map(({ c, next, overdue, who }) => (
             <li key={c.id}>
-              <Link to={`/cases/${c.id}`} className="block rounded-lg border border-line bg-white p-3">
+              <Link to={`/cases/${c.id}`} onClick={panel.openOnWide(c.id)} className="block rounded-lg border border-line bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium">{who?.person.person_pii?.full_name ?? t('common.unnamed')}</p>
                   <div className="flex shrink-0 gap-1.5">
@@ -161,7 +175,11 @@ export function CaseList() {
             </li>
           ))}
         </ul>
+        {pager}
       </>}
+      <RecordPanel open={!!panel.open} onClose={() => panel.show(null)} title={t('panel.case')}>
+        {panel.open && <CaseDetail key={panel.open} caseId={panel.open} inPanel />}
+      </RecordPanel>
     </div>
   )
 }

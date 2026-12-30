@@ -5,6 +5,7 @@ import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
+import { useUnsavedChanges, useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, staffOptions, updateCase, type Case, type StaffUser, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
@@ -18,8 +19,10 @@ const issues = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; 
   return errs
 }
 
-export function CaseDetail() {
-  const { caseId = '' } = useParams()
+/** One case. `caseId` and `inPanel` are set when it opens in the side panel over the case list. */
+export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPanel?: boolean } = {}) {
+  const { caseId: fromUrl = '' } = useParams()
+  const caseId = given ?? fromUrl
   const [params] = useSearchParams()
   const { appUser } = useSession()
   const client_id = appUser?.client_id
@@ -53,7 +56,7 @@ export function CaseDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link to="/cases" className="text-forest underline-offset-2 hover:underline">{t('cas.back')}</Link></p>
+      {!inPanel && <p><Link to="/cases" className="text-forest underline-offset-2 hover:underline">{t('cas.back')}</Link></p>}
       <div className="flex flex-wrap items-start gap-3">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold">{who?.person.person_pii?.full_name ?? t('common.unnamed')}</h1>
@@ -119,13 +122,14 @@ function RiskStatus({ c, av, staff, onDone, onFail }: { c: Case; av: ReturnType<
   const t = useT()
   const [v, setV] = useState({ risk_level: c.risk_level ?? '', status: c.status, owner_user_id: c.owner_user_id ?? '' })
   const changed = v.risk_level !== (c.risk_level ?? '') || v.status !== c.status || v.owner_user_id !== (c.owner_user_id ?? '')
+  const { allow } = useUnsavedChanges(changed)
   return (
     <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
       <Field label={t('f.risk')}><Select value={v.risk_level} options={av.options('risk_level')} onChange={e => setV({ ...v, risk_level: e.target.value })} /></Field>
       {/* Closing has its own form below, with a reason. */}
       <Field label={t('f.status')}><Select value={v.status} options={av.options('case_status').filter(o => o.value !== 'closed')} onChange={e => setV({ ...v, status: e.target.value })} /></Field>
       <Field label={t('f.owner')}><Lookup label={t('f.owner')} value={v.owner_user_id} options={staff} onChange={o => setV({ ...v, owner_user_id: o })} /></Field>
-      <Button type="button" disabled={!changed} onClick={() => updateCase(c, { risk_level: v.risk_level, status: v.status, ...(v.owner_user_id ? { owner_user_id: v.owner_user_id } : {}) }).then(onDone, onFail)}>{t('cas.update')}</Button>
+      <Button type="button" disabled={!changed} onClick={() => updateCase(c, { risk_level: v.risk_level, status: v.status, ...(v.owner_user_id ? { owner_user_id: v.owner_user_id } : {}) }).then(() => { allow(); onDone() }, onFail)}>{t('cas.update')}</Button>
     </div>
   )
 }
@@ -135,6 +139,7 @@ function FollowUpEditor({ c, plannedId, av, onDone, onCancel, onFail }: { c: Cas
   const [f, setF] = useState<FollowUpForm>({ done_on: todayIso(), contact_status: '', outcome: '', next_due: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const { bind, saved } = useUnsavedForm()
   const set = (k: keyof FollowUpForm) => (v: string) => setF(x => ({ ...x, [k]: v }))
   const e = (k: string) => errors[k] ? t(errors[k]) : undefined
   async function save() {
@@ -143,10 +148,10 @@ function FollowUpEditor({ c, plannedId, av, onDone, onCancel, onFail }: { c: Cas
     if (!errs.done_on && c.opened_on && f.done_on < c.opened_on) errs.done_on = 'v.beforeOpened'
     setErrors(errs); if (Object.keys(errs).length) return
     setBusy(true)
-    try { await logFollowUp(c, r.data!, plannedId); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
+    try { await logFollowUp(c, r.data!, plannedId); saved(); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
   }
   return (
-    <fieldset disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('cas.logFollowUp')}>
+    <fieldset {...bind} disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('cas.logFollowUp')}>
       <Field label={t('f.doneOn')} required error={e('done_on')}><Input type="date" aria-invalid={!!e('done_on')} max={todayIso()} value={f.done_on} onChange={ev => set('done_on')(ev.target.value)} /></Field>
       <Field label={t('f.contact')} required error={e('contact_status')}>
         <Select aria-invalid={!!e('contact_status')} value={f.contact_status} placeholder={t('common.choose')} options={av.options('contact_status')} onChange={ev => set('contact_status')(ev.target.value)} />

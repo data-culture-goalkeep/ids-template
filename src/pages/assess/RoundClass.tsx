@@ -10,6 +10,7 @@ import { useModuleAccess } from '../../lib/modules'
 import { roundOpen, type Assessment, type Round } from '../../lib/assessments'
 import { Badge, Checkbox, Field, Notice, Progress } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { usePaged } from '../../components/ListTools'
 
 /** One round, one class at a time: who has been assessed, their score and level, and who is left. */
 export function RoundClass() {
@@ -44,6 +45,8 @@ export function RoundClass() {
   const students = useMemo(() => (enr.data ?? []).filter(e => e.cohort_id === cls && e.status === 'active')
     .map(e => ({ id: e.person.id, name: e.person.person_pii?.full_name ?? t('common.unnamed'), ext: e.person.external_id, a: byPerson.here.get(e.person.id), b: byPerson.base.get(e.person.id) }))
     .sort((a, b) => a.name.localeCompare(b.name)), [enr.data, cls, byPerson, t])
+  const shown = todoOnly ? students.filter(s => s.a?.completion_status !== 'completed') : students
+  const { pageRows, pager, anchor } = usePaged(shown, 'assessment-class', [cls, todoOnly])
 
   if (setup.isLoading || rounds.isLoading || asm.isLoading || enr.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
   if (access('education') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
@@ -54,7 +57,6 @@ export function RoundClass() {
   const avg = completed.length ? completed.reduce((s, x) => s + (x.a!.score ?? 0), 0) / completed.length : null
   const max = completed[0]?.a?.max_score ?? null
   const levels = ['beginner', 'developing', 'proficient'].map(l => ({ l, n: completed.filter(s => s.a!.level === l).length }))
-  const shown = todoOnly ? students.filter(s => s.a?.completion_status !== 'completed') : students
   const canEnter = roundOpen(round) && access('education') === 'editable'
   const saved = params.get('saved')
 
@@ -87,9 +89,10 @@ export function RoundClass() {
 
       <Checkbox checked={todoOnly} onChange={e => setTodoOnly(e.target.checked)} label={t('asm.todoOnly')} />
 
+      {anchor}
       {shown.length === 0 ? <Notice>{todoOnly ? t('asm.allDone') : t('ses.emptyClass')}</Notice> : (
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
-          {shown.map(s => {
+          {pageRows.map(s => {
             const a = s.a
             return (
               <li key={s.id}>
@@ -114,6 +117,7 @@ export function RoundClass() {
           })}
         </ul>
       )}
+      {pager}
     </div>
   )
 }
