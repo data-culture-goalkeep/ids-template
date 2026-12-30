@@ -16,7 +16,9 @@ jobs:
       PS_ADMIN_TOKEN: ${{ secrets.POWERSYNC_ADMIN_TOKEN }}
       INSTANCE_ID: 6b33fb45f8086b11aa72d252
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout can't fetch this repository's SHA-256 commits, so clone it with plain git.
+      - name: Get the code
+        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - name: Check the token is set
         id: token
         run: |
