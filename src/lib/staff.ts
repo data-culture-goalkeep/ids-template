@@ -62,16 +62,22 @@ export type StaffForm = z.infer<typeof staffSchema>
 
 /** Adds a staff member: their person record, their name and contact details (kept with other personal data), and a staff enrollment. */
 export async function addStaff(f: StaffForm, c: { clientId: string; programId: string | null }) {
+  const { pid, changes } = staffChanges(f, c)
+  if (f.user_id) changes.push({ table: 'app_user', op: 'update', row: { id: f.user_id, person_id: pid } })
+  await saveRows(changes)
+  track('staff_added', { linked_user: !!f.user_id, offline_mode: OFFLINE })
+  return pid
+}
+
+/** The rows that make someone a staff member, for saving together with other changes (such as a new sign-in). */
+export function staffChanges(f: Pick<StaffForm, 'full_name' | 'phone' | 'email' | 'gender' | 'site_id' | 'joined_on'>, c: { clientId: string; programId: string | null }) {
   const pid = uuid()
   const changes: Change[] = [
     { table: 'person', op: 'insert', row: { id: pid, client_id: c.clientId, gender: f.gender || null, site_id: f.site_id || null, status: 'active', attributes: { staff: true } } },
     { table: 'person_pii', op: 'insert', row: { id: pid, client_id: c.clientId, full_name: f.full_name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null } },
     { table: 'enrollment', op: 'insert', row: { id: uuid(), client_id: c.clientId, person_id: pid, program_id: c.programId, role: 'staff', stage: 'enrolled', status: 'active', enrolled_on: f.joined_on } },
   ]
-  if (f.user_id) changes.push({ table: 'app_user', op: 'update', row: { id: f.user_id, person_id: pid } })
-  await saveRows(changes)
-  track('staff_added', { linked_user: !!f.user_id, offline_mode: OFFLINE })
-  return pid
+  return { pid, changes }
 }
 
 export async function updateStaff(m: StaffMember, f: StaffForm & { status: string; left_on: string }) {

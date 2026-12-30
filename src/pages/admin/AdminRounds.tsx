@@ -143,7 +143,7 @@ function NewRound({ tools, rounds, years, av, cohorts, programId }: {
         <Field label={t('adm.tool')} required error={e('assessment_tool_id')}>
           <Lookup label={t('adm.tool')} invalid={!!e('assessment_tool_id')} value={v.assessment_tool_id} options={tools.map(x => ({ value: x.id, label: x.name }))} onChange={set('assessment_tool_id')} />
         </Field>
-        <Field label={t('adm.roundType')} required error={e('round_type')}>
+        <Field label={t('adm.roundType')} info={t('info.roundType')} required error={e('round_type')}>
           <Select aria-invalid={!!e('round_type')} value={v.round_type} placeholder={t('common.choose')} options={av.options('round_type')} onChange={ev => set('round_type')(ev.target.value)} />
         </Field>
         <Field label={t('adm.year')} required error={e('time_period_id')}>
@@ -155,7 +155,7 @@ function NewRound({ tools, rounds, years, av, cohorts, programId }: {
         <Field label={t('adm.opens')} required error={e('window_start')}><Input type="date" aria-invalid={!!e('window_start')} value={v.window_start} onChange={ev => set('window_start')(ev.target.value)} /></Field>
         <Field label={t('adm.closes')} required error={e('window_end')}><Input type="date" aria-invalid={!!e('window_end')} value={v.window_end} onChange={ev => set('window_end')(ev.target.value)} /></Field>
         <Field label={t('f.status')}><Select value={v.status} options={av.options('round_status')} onChange={ev => set('status')(ev.target.value)} /></Field>
-        <Field label={t('adm.onlyClass')} hint={t('adm.onlyClassHint')}>
+        <Field label={t('adm.onlyClass')} info={t('info.onlyClass')} hint={t('adm.onlyClassHint')}>
           <Lookup label={t('adm.onlyClass')} value={v.cohort_id} allLabel={t('adm.allClasses')} options={cohorts.filter(c => c.time_period_id === v.time_period_id).map(c => ({ value: c.id, label: c.name }))} onChange={set('cohort_id')} />
         </Field>
       </fieldset>

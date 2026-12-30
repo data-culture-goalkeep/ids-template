@@ -10,6 +10,7 @@ import { TXN_KINDS, inr, reviewTxn, type BudgetLine, type Grant, type Org, type 
 import { Badge, Button, ButtonLink, Field, Input, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 import { FilterSummary, usePaged } from '../../components/ListTools'
+import { AuditInfo } from '../../components/AuditInfo'
 
 /** Every transaction, searchable, with review: someone other than the person who entered it approves it or sends it back. */
 export function Transactions() {
@@ -96,6 +97,7 @@ export function Transactions() {
                       {x.attributes?.review_note && <span className="block text-[13px] text-ink-soft">{t('grt.reviewNote', { note: x.attributes.review_note })}</span>}
                       {reviewing === x.id && (
                         <div className="mt-2 space-y-2 rounded-md bg-paper p-2">
+                          <AuditInfo row={x} className="border-t-0 pt-0" />
                           <Input aria-label={t('grt.noteLabel')} placeholder={t('grt.notePlaceholder')} value={note} onChange={e => setNote(e.target.value)} />
                           <div className="flex flex-wrap gap-2">
                             <Button type="button" onClick={() => review(x, 'verified')}>{t('grt.approve')}</Button>

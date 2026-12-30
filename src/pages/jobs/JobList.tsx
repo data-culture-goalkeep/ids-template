@@ -67,7 +67,7 @@ export function JobList() {
         {canEdit && <ButtonLink to="/jobs/new">{t('nav.addJob')}</ButtonLink>}
       </div>
       {params.get('saved') && <Notice kind="success">{t('job.saved')}</Notice>}
-      {employers.length === 0 && <Notice>{t('job.noEmployers')} {access('admin') === 'editable' && <Link className="underline" to="/admin/employers">{t('job.addEmployers')}</Link>}</Notice>}
+      {employers.length === 0 && <Notice>{t('job.noEmployers')} {canEdit && <Link className="underline" to="/jobs/employers">{t('job.addEmployers')}</Link>}</Notice>}
 
       <div className="grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-3">
         <Field label={t('cas.search')}><SearchInput placeholder={t('job.searchPlaceholder')} value={q} onChange={e => setQ(e.target.value)} /></Field>

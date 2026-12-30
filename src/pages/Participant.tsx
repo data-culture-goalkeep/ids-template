@@ -11,11 +11,12 @@ import { EnrollmentFields } from '../components/EnrollmentFields'
 import { Badge, Notice } from '../components/ui'
 import { OFFLINE, useHasSynced } from '../lib/powersync'
 import { loadParticipantLocal } from '../lib/local'
+import { AuditInfo } from '../components/AuditInfo'
 
 async function loadParticipant(personId: string) {
   if (OFFLINE) return loadParticipantLocal(personId)
   const [person, rel, enr] = await Promise.all([
-    ids().from('person').select('id, external_id, gender, birth_year, site_id, person_pii(full_name, date_of_birth, address, disability_status)').eq('id', personId).maybeSingle(),
+    ids().from('person').select('id, external_id, gender, birth_year, site_id, created_at, created_by, updated_at, last_updated_by, person_pii(full_name, date_of_birth, address, disability_status)').eq('id', personId).maybeSingle(),
     ids().from('person_relationship').select('id, relationship_type, related:related_person_id(id, person_pii(full_name, phone))').eq('person_id', personId).eq('is_primary_caregiver', true).limit(1).maybeSingle(),
     ids().from('enrollment').select('id, time_period_id, grade, stage, status, enrolled_on, exited_on, exit_reason, consent_given, consent_on, consent_by, cohort_id, time_period:time_period_id(name), enrollment_status_change(field, from_value, to_value, changed_on, reason, created_at)')
       .eq('person_id', personId).eq('role', 'beneficiary').order('enrolled_on', { ascending: false }),
@@ -111,6 +112,7 @@ export function Participant({ personId: given, inPanel }: { personId?: string; i
           </ol>
         </>}
       </section>
+      <AuditInfo row={person} />
     </div>
   )
 }

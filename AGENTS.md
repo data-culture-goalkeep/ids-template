@@ -7,3 +7,7 @@
 - Never commit secrets. Only the Supabase URL and publishable key go in the frontend.
 - Dropdown choices come from `ids.allowed_value`; don't hard-code them.
 - Every screen must work on a 360 px wide Android phone, with visible focus and labels on every field.
+- New UI text goes in `src/lib/i18n*.ts` in all four languages (en, hi, ta, as). Machine-drafted translations are drafts; flag new dropdown choices with `attributes.translation_review = true`.
+- Lists use the shared `ListTools` (`usePaged`, `FilterSummary`) and detail pages end with `<AuditInfo row={…} />`. Use the components in `src/components/ui.tsx` and `src/components/shadcn/` rather than new ones.
+- Check your work with `npx tsc -b` and `npm run build`. Offline mode (PowerSync) needs every new table in `src/lib/powersync.ts` and `powersync/sync-config.yaml`; pushing a change to that file on `main` deploys it through GitHub Actions.
+- `main` deploys to production and `staging` to the staging site with offline mode on. Push both: `git push origin main && git push origin main:staging`.

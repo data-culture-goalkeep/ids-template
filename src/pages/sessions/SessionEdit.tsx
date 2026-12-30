@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
+import { AuditInfo } from '../../components/AuditInfo'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
@@ -156,7 +157,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
           <Field label={t('f.subject')}>
             <Lookup label={t('f.subject')} value={form.subject_id ?? ''} allLabel={t('f.notRecorded')} options={(subjects.data ?? []).map(s => ({ value: s.id, label: s.name }))} onChange={set('subject_id')} />
           </Field>
-          <Field label={t('f.mode')}>
+          <Field label={t('f.mode')} info={t('info.mode')}>
             <Select value={form.mode} placeholder={t('f.notRecorded')} options={av.options('session_mode')} onChange={ev => set('mode')(ev.target.value)} />
           </Field>
           <Field label={t('f.duration')} error={e('duration_minutes')}>
@@ -206,6 +207,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
         )}
       </fieldset>
 
+      <AuditInfo row={session} />
       {saveError && <Notice kind="error">{t('ses.saveError', { msg: saveError })}</Notice>}
       {!readOnly && (
         <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">

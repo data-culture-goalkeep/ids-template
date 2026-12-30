@@ -59,7 +59,7 @@ export function useEnrollmentsLocal(clientId: string | undefined, periodId: stri
 /** Same result as the online loadParticipant in Participant.tsx. */
 export async function loadParticipantLocal(personId: string) {
   const d = db!
-  const person = await d.getOptional<any>(`SELECT p.id, p.external_id, p.gender, p.birth_year, p.site_id,
+  const person = await d.getOptional<any>(`SELECT p.id, p.external_id, p.gender, p.birth_year, p.site_id, p.created_at, p.created_by, p.updated_at, p.last_updated_by,
     pii.full_name, pii.date_of_birth, pii.address, pii.disability_status FROM person p LEFT JOIN person_pii pii ON pii.id = p.id WHERE p.id = ?`, [personId])
   const rel = await d.getOptional<any>(`SELECT r.id, r.relationship_type, g.id AS gid, g.full_name, g.phone FROM person_relationship r
     LEFT JOIN person_pii g ON g.id = r.related_person_id WHERE r.person_id = ? AND r.is_primary_caregiver = 1 LIMIT 1`, [personId])
@@ -68,6 +68,7 @@ export async function loadParticipantLocal(personId: string) {
   const changes = enr.length ? await d.getAll<any>(`SELECT * FROM enrollment_status_change WHERE enrollment_id IN (SELECT value FROM json_each(?))`, [JSON.stringify(enr.map(e => e.id))]) : []
   return {
     person: person && { id: person.id, external_id: person.external_id, gender: person.gender, birth_year: person.birth_year, site_id: person.site_id,
+      created_at: person.created_at, created_by: person.created_by, updated_at: person.updated_at, last_updated_by: person.last_updated_by,
       person_pii: { full_name: person.full_name, date_of_birth: person.date_of_birth, address: person.address, disability_status: person.disability_status } },
     rel: rel && { id: rel.id, relationship_type: rel.relationship_type, related: rel.gid ? { id: rel.gid, person_pii: { full_name: rel.full_name, phone: rel.phone } } : null },
     enrollments: enr.map(e => ({ ...e, consent_given: e.consent_given === 1, time_period: { name: e.period_name },

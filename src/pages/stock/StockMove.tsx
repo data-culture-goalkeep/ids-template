@@ -61,7 +61,7 @@ export function StockMove() {
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       <fieldset disabled={busy} className="space-y-4">
         <Section title={t('stk.whatHappened')}>
-          <Field label={t('stk.kind')} required error={e('kind')}>
+          <Field label={t('stk.kind')} info={t('info.stockKind')} required error={e('kind')}>
             <Select aria-invalid={!!e('kind')} value={f.kind} placeholder={t('common.choose')} options={av.options('movement_type').filter(o => KINDS.includes(o.value as MoveKind)).map(o => ({ ...o, label: t(`stk.kind.${o.value}`) }))} onChange={ev => set('kind')(ev.target.value)} />
           </Field>
           <Field label={t('f.date')} required error={e('moved_on')}><Input type="date" aria-invalid={!!e('moved_on')} max={todayIso()} value={f.moved_on} onChange={ev => set('moved_on')(ev.target.value)} /></Field>

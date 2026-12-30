@@ -68,7 +68,7 @@ export function RecordTxn() {
             <Lookup label={t('grt.grant')} invalid={!!e('grant_id')} value={f.grant_id} options={(grants.data ?? []).map(g => ({ value: g.id, label: g.name }))} onChange={set('grant_id')} />
           </Field>
           {f.kind !== 'receipt' && (
-            <Field label={t('grt.line')} required error={e('budget_line_id')} hint={remaining != null ? t('grt.leftOnLine', { left: inr(remaining), budget: inr(line?.amount) }) : undefined}>
+            <Field label={t('grt.line')} info={t('info.budgetLine')} required error={e('budget_line_id')} hint={remaining != null ? t('grt.leftOnLine', { left: inr(remaining), budget: inr(line?.amount) }) : undefined}>
               <Lookup label={t('grt.line')} invalid={!!e('budget_line_id')} disabled={!f.grant_id} value={f.budget_line_id}
                 options={(lines.data ?? []).filter(l => l.grant_id === f.grant_id).map(l => ({ value: l.id, label: l.budget_head, hint: t('grt.leftShort', { left: inr((l.amount ?? 0) - sum.lineSpent(l.id)) }) }))} onChange={set('budget_line_id')} />
             </Field>
@@ -81,13 +81,13 @@ export function RecordTxn() {
           )}
         </Section>
         <Section title={t('grt.proof')}>
-          <Field label={t('grt.docType')}><Select value={f.document_type} options={av.options('document_type_fin')} onChange={ev => set('document_type')(ev.target.value)} /></Field>
+          <Field label={t('grt.docType')} info={t('info.docType')}><Select value={f.document_type} options={av.options('document_type_fin')} onChange={ev => set('document_type')(ev.target.value)} /></Field>
           <Field label={t('grt.reference')} hint={t('grt.referenceHint')}><Input value={f.reference} onChange={ev => set('reference')(ev.target.value)} /></Field>
           <div className="sm:col-span-2"><Field label={t('grt.description')} required={f.kind === 'expense'} error={e('description')}><Textarea aria-invalid={!!e('description')} value={f.description} onChange={ev => set('description')(ev.target.value)} /></Field></div>
           {over && (
             <div className="sm:col-span-2">
               <Notice kind="error">{t('grt.overWarning', { left: inr(remaining) })}</Notice>
-              <div className="mt-3"><Field label={t('grt.overReason')} required error={e('over_budget_reason')}><Textarea aria-invalid={!!e('over_budget_reason')} value={f.over_budget_reason} onChange={ev => set('over_budget_reason')(ev.target.value)} /></Field></div>
+              <div className="mt-3"><Field label={t('grt.overReason')} info={t('info.overBudget')} required error={e('over_budget_reason')}><Textarea aria-invalid={!!e('over_budget_reason')} value={f.over_budget_reason} onChange={ev => set('over_budget_reason')(ev.target.value)} /></Field></div>
             </div>
           )}
         </Section>

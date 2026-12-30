@@ -149,7 +149,7 @@ function Check({ x, p, who, where, av, canEdit, late, onDone, onFail }: { x: Job
       {open && (
         <fieldset {...bind} disabled={busy} className="mt-3 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('plc.checkFor', { name: who })}>
           <Field label={t('f.doneOn')} required error={e('done_on')}><Input type="date" max={todayIso()} aria-invalid={!!e('done_on')} value={f.done_on} onChange={ev => set('done_on')(ev.target.value)} /></Field>
-          <Field label={t('f.contact')} required error={e('contact_status')}><Select aria-invalid={!!e('contact_status')} value={f.contact_status} placeholder={t('common.choose')} options={av.options('contact_status')} onChange={ev => set('contact_status')(ev.target.value)} /></Field>
+          <Field label={t('f.contact')} info={t('info.contact')} required error={e('contact_status')}><Select aria-invalid={!!e('contact_status')} value={f.contact_status} placeholder={t('common.choose')} options={av.options('contact_status')} onChange={ev => set('contact_status')(ev.target.value)} /></Field>
           {f.contact_status === 'reached' && <>
             <div className="sm:col-span-2">
               <Segmented name={`still-${x.id}`} label={t('plc.stillThere')} value={f.still_employed || null} onChange={set('still_employed')}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronsUpDown, X } from 'lucide-react'
+import { Check, ChevronsUpDown, Plus, X } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/shadcn/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/shadcn/command'
 import { cn } from '@/lib/utils'
@@ -12,9 +12,11 @@ export type LookupOption = { value: string; label: string; hint?: string }
  * of choices (those stay dropdowns). It is shadcn/ui's Combobox pattern, Popover + Command: tap to open, type to search,
  * Enter or tap to choose. `allLabel` adds a "no filter" choice for list filters.
  */
-export function Lookup({ value, onChange, options, placeholder, allLabel, disabled, invalid, id, label, compact }: {
+export function Lookup({ value, onChange, options, placeholder, allLabel, disabled, invalid, id, label, compact, createLabel, onCreate }: {
   value: string; onChange: (v: string) => void; options: LookupOption[]; placeholder?: string; allLabel?: string
   disabled?: boolean; invalid?: boolean; id?: string; /** the field's name: read out with the current choice, since a button otherwise announces only its text */ label: string; compact?: boolean
+  /** adds a first item that creates a new record instead of picking one (e.g. "Create a staff record") */
+  createLabel?: string; onCreate?: () => void
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -38,6 +40,11 @@ export function Lookup({ value, onChange, options, placeholder, allLabel, disabl
           <CommandList>
             <CommandEmpty>{t('lookup.none')}</CommandEmpty>
             <CommandGroup>
+              {createLabel && onCreate && (
+                <CommandItem forceMount value="__create__" onSelect={() => { onCreate(); setOpen(false) }} className="min-h-10 border-b border-line text-[15px] font-medium text-forest">
+                  <Plus aria-hidden className="size-4" />{createLabel}
+                </CommandItem>
+              )}
               {allLabel && (
                 <CommandItem value={allLabel} onSelect={() => { onChange(''); setOpen(false) }} className="min-h-10 text-[15px]">
                   <X aria-hidden className="size-4 opacity-60" />{allLabel}

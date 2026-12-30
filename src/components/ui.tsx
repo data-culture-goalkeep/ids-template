@@ -1,7 +1,8 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { cloneElement, forwardRef, isValidElement, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { useT } from '../lib/i18n'
-import { ChevronDown, Check, Search } from 'lucide-react'
+import { ChevronDown, Check, Info, Search } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from './shadcn/popover'
 import type { Option } from '../lib/data'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -33,14 +34,49 @@ export function Checkbox({ label, className, ...p }: Omit<InputHTMLAttributes<HT
   return <label className={cx('inline-flex min-h-11 items-center gap-2 text-[15px]', p.disabled && 'opacity-60')}>{box}{label}</label>
 }
 
-export function Field({ label, error, hint, required, children }: { label: string; error?: string; hint?: string; required?: boolean; children: ReactNode }) {
-  return (
+/**
+ * A labelled field. `info` adds an (i) button beside the label that opens a short explanation on tap or keyboard,
+ * for terms people may not know (not hover-only, so it works on phones).
+ */
+export function Field({ label, error, hint, required, info, children }: { label: string; error?: string; hint?: string; required?: boolean; info?: string; children: ReactNode }) {
+  const id = useId()
+  const below = <>
+    {hint && !error && <span className="mt-1 block text-[13px] text-ink-soft">{hint}</span>}
+    {error && <span role="alert" className="mt-1 block text-[13px] text-alert">{error}</span>}
+  </>
+  if (!info) return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium">{label}{required && <span className="text-alert" aria-hidden> *</span>}</span>
-      {children}
-      {hint && !error && <span className="mt-1 block text-[13px] text-ink-soft">{hint}</span>}
-      {error && <span role="alert" className="mt-1 block text-[13px] text-alert">{error}</span>}
+      {children}{below}
     </label>
+  )
+  // The (i) button can't sit inside the <label> (it would become the labelled control), so the label points at the control by id.
+  const control = isValidElement<{ id?: string }>(children) ? cloneElement(children, { id: children.props.id ?? id }) : children
+  return (
+    <div className="block">
+      <div className="mb-1 flex items-center gap-1">
+        <label htmlFor={id} id={`${id}-l`} className="text-sm font-medium">{label}{required && <span className="text-alert" aria-hidden> *</span>}</label>
+        <InfoTip label={label} text={info} describedBy={`${id}-l`} />
+      </div>
+      {control}{below}
+    </div>
+  )
+}
+
+/** A small (i) button that opens a plain-language explanation. */
+export function InfoTip({ label, text, describedBy }: { label: string; text: string; describedBy?: string }) {
+  const t = useT()
+  return (
+    <Popover>
+      <PopoverTrigger type="button" aria-label={t('common.explain')} aria-describedby={describedBy}
+        className="inline-flex size-6 items-center justify-center rounded-full text-ink-soft outline-none hover:text-forest focus-visible:ring-[3px] focus-visible:ring-forest/30">
+        <Info aria-hidden className="size-4" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 border-line bg-white p-3 text-[14px] leading-snug text-ink">
+        <p className="font-medium">{label}</p>
+        <p className="mt-1 text-ink-soft">{text}</p>
+      </PopoverContent>
+    </Popover>
   )
 }
 

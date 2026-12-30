@@ -85,13 +85,13 @@ export function CaseNew() {
           <Field label={t('f.caseType')} required error={e('case_type')}>
             <Select aria-invalid={!!e('case_type')} value={form.case_type} placeholder={t('common.choose')} options={av.options('case_type')} onChange={ev => set('case_type')(ev.target.value)} />
           </Field>
-          <Field label={t('f.risk')} required error={e('risk_level')}>
+          <Field label={t('f.risk')} info={t('info.risk')} required error={e('risk_level')}>
             <Select aria-invalid={!!e('risk_level')} value={form.risk_level} placeholder={t('common.choose')} options={av.options('risk_level')} onChange={ev => set('risk_level')(ev.target.value)} />
           </Field>
           <Field label={t('f.openedOn')} required error={e('opened_on')}>
             <Input type="date" aria-invalid={!!e('opened_on')} max={todayIso()} value={form.opened_on} onChange={ev => set('opened_on')(ev.target.value)} />
           </Field>
-          <Field label={t('f.owner')} required hint={t('cas.ownerHint')} error={e('owner_user_id')}>
+          <Field label={t('f.owner')} info={t('info.owner')} required hint={t('cas.ownerHint')} error={e('owner_user_id')}>
             <Lookup label={t('f.owner')} invalid={!!e('owner_user_id')} value={form.owner_user_id} options={staffOptions(users.data)} onChange={set('owner_user_id')} />
           </Field>
           <Field label={t('f.firstFollowUp')} hint={t('cas.firstFollowUpHint')} error={e('next_due')}>

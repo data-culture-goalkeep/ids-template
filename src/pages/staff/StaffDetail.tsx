@@ -11,6 +11,7 @@ import { addAssignment, assignmentSchema, endAssignment, isCurrent, overlaps, st
 import { Badge, Button, Field, Input, Notice, Section, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 import { StaffFields } from './StaffNew'
+import { AuditInfo } from '../../components/AuditInfo'
 
 /** One staff member: their details, and where they work (now and before). `personId`/`inPanel` are set in the side panel. */
 export function StaffDetail({ personId: given, inPanel }: { personId?: string; inPanel?: boolean } = {}) {
@@ -52,6 +53,7 @@ export function StaffDetail({ personId: given, inPanel }: { personId?: string; i
       <Assignments key={m.assignments.map(a => a.id + a.end_date).join()} m={m} canEdit={canEdit && m.active} av={av} setup={setup.data!} subjects={subjects.data ?? []} onDone={done} onFail={fail} />
       <Details key={JSON.stringify([m.name, m.phone, m.email, m.person.site_id, m.enrollment.status, m.user?.id])} m={m} canEdit={canEdit} canLink={access('admin') === 'editable'}
         sites={setup.data!.sites} users={linkable} gender={av.options('gender')} onDone={() => done(t('stf.updated'))} onFail={fail} />
+      <AuditInfo row={m.person} />
     </div>
   )
 }
@@ -106,7 +108,7 @@ function Assignments({ m, canEdit, av, setup, subjects, onDone, onFail }: { m: S
       </div>
       {adding && (
         <fieldset {...bind} disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('stf.addAssignment')}>
-          <Field label={t('stf.role')} required error={e('assignment_role')}><Select aria-invalid={!!e('assignment_role')} value={f.assignment_role} options={av.options('assignment_role')} onChange={ev => set('assignment_role')(ev.target.value)} /></Field>
+          <Field label={t('stf.role')} info={t('info.assignmentRole')} required error={e('assignment_role')}><Select aria-invalid={!!e('assignment_role')} value={f.assignment_role} options={av.options('assignment_role')} onChange={ev => set('assignment_role')(ev.target.value)} /></Field>
           <Field label={t('f.site')} required error={e('site_id')}><Lookup label={t('f.site')} invalid={!!e('site_id')} value={f.site_id} options={setup.sites.map(s => ({ value: s.id, label: s.name }))} onChange={set('site_id')} /></Field>
           <Field label={t('f.class')} hint={t('stf.classHint')} error={e('cohort_id')}><Lookup label={t('f.class')} invalid={!!e('cohort_id')} value={f.cohort_id} allLabel={t('stf.wholeSchool')} options={classes.map(c => ({ value: c.id, label: c.name }))} onChange={set('cohort_id')} /></Field>
           <Field label={t('f.subject')}><Lookup label={t('f.subject')} value={f.subject_id} allLabel={t('stf.allSubjects')} options={subjects.map(s => ({ value: s.id, label: s.name }))} onChange={set('subject_id')} /></Field>

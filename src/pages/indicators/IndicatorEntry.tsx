@@ -10,6 +10,7 @@ import { useModuleAccess } from '../../lib/modules'
 import { fmtValue, reportableMonths, saveMonth, targetFor, valueProblem, type Indicator, type Month, type Outcome, type Target, type Value } from '../../lib/indicators'
 import { Badge, Button, Field, Input, Notice } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
+import { AuditInfo } from '../../components/AuditInfo'
 
 /**
  * One school's numbers for one month. Save as a draft while collecting; submit when every indicator has a number;
@@ -160,6 +161,7 @@ function MonthForm({ month, siteId, siteName, list, outcomes, targets, existing,
           </>}
         </div>
       )}
+      <AuditInfo row={[...existing].sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')))[0]} />
     </div>
   )
 }

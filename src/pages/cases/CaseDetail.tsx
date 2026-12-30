@@ -11,6 +11,7 @@ import { useModuleAccess } from '../../lib/modules'
 import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, staffOptions, updateCase, type Case, type StaffUser, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
 import { Lookup } from '../../components/Lookup'
 import { Badge, Button, Field, Input, Notice, Select, Textarea } from '../../components/ui'
+import { AuditInfo } from '../../components/AuditInfo'
 
 const LISTS = ['case_status', 'case_type', 'risk_level', 'contact_status', 'case_resolution']
 const issues = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) => {
@@ -114,6 +115,7 @@ export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPane
       {canEdit && (closed
         ? <div><Button type="button" variant="quiet" onClick={() => reopenCase(c).then(() => done(t('cas.reopened')), fail)}>{t('cas.reopen')}</Button></div>
         : <CloseEditor c={c} av={av} onDone={() => done(t('cas.closedMsg'))} onFail={fail} />)}
+      <AuditInfo row={c} />
     </div>
   )
 }
@@ -125,10 +127,10 @@ function RiskStatus({ c, av, staff, onDone, onFail }: { c: Case; av: ReturnType<
   const { allow } = useUnsavedChanges(changed)
   return (
     <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-      <Field label={t('f.risk')}><Select value={v.risk_level} options={av.options('risk_level')} onChange={e => setV({ ...v, risk_level: e.target.value })} /></Field>
+      <Field label={t('f.risk')} info={t('info.risk')}><Select value={v.risk_level} options={av.options('risk_level')} onChange={e => setV({ ...v, risk_level: e.target.value })} /></Field>
       {/* Closing has its own form below, with a reason. */}
       <Field label={t('f.status')}><Select value={v.status} options={av.options('case_status').filter(o => o.value !== 'closed')} onChange={e => setV({ ...v, status: e.target.value })} /></Field>
-      <Field label={t('f.owner')}><Lookup label={t('f.owner')} value={v.owner_user_id} options={staff} onChange={o => setV({ ...v, owner_user_id: o })} /></Field>
+      <Field label={t('f.owner')} info={t('info.owner')}><Lookup label={t('f.owner')} value={v.owner_user_id} options={staff} onChange={o => setV({ ...v, owner_user_id: o })} /></Field>
       <Button type="button" disabled={!changed} onClick={() => updateCase(c, { risk_level: v.risk_level, status: v.status, ...(v.owner_user_id ? { owner_user_id: v.owner_user_id } : {}) }).then(() => { allow(); onDone() }, onFail)}>{t('cas.update')}</Button>
     </div>
   )
@@ -153,7 +155,7 @@ function FollowUpEditor({ c, plannedId, av, onDone, onCancel, onFail }: { c: Cas
   return (
     <fieldset {...bind} disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('cas.logFollowUp')}>
       <Field label={t('f.doneOn')} required error={e('done_on')}><Input type="date" aria-invalid={!!e('done_on')} max={todayIso()} value={f.done_on} onChange={ev => set('done_on')(ev.target.value)} /></Field>
-      <Field label={t('f.contact')} required error={e('contact_status')}>
+      <Field label={t('f.contact')} info={t('info.contact')} required error={e('contact_status')}>
         <Select aria-invalid={!!e('contact_status')} value={f.contact_status} placeholder={t('common.choose')} options={av.options('contact_status')} onChange={ev => set('contact_status')(ev.target.value)} />
       </Field>
       <div className="sm:col-span-2"><Field label={t('f.whatHappened')} required error={e('outcome')}><Textarea aria-invalid={!!e('outcome')} value={f.outcome} onChange={ev => set('outcome')(ev.target.value)} /></Field></div>

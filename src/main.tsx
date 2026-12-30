@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, Route, RouterProvider, Routes } from 'react-router-dom'
+import { createBrowserRouter, Route, RouterProvider, Routes, useParams } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { qc } from './lib/queryClient'
 import './index.css'
@@ -25,6 +25,7 @@ import { IndicatorEntry } from './pages/indicators/IndicatorEntry'
 import { StockOverview } from './pages/stock/StockOverview'
 import { StockMove } from './pages/stock/StockMove'
 import { Distribute } from './pages/stock/Distribute'
+import { StockChange } from './pages/stock/StockChange'
 import { GrantsOverview } from './pages/grants/GrantsOverview'
 import { Transactions } from './pages/grants/Transactions'
 import { RecordTxn } from './pages/grants/RecordTxn'
@@ -35,6 +36,13 @@ import { JobList } from './pages/jobs/JobList'
 import { JobEdit } from './pages/jobs/JobEdit'
 import { JobDetail } from './pages/jobs/JobDetail'
 import { Placements } from './pages/jobs/Placements'
+import { ModuleSetup } from './pages/shared/ModuleSetup'
+
+function Employers() { const t = useT(); return <ModuleSetup module="livelihood" sections={['employers']} base="/jobs/employers" title={t('adm.employers')} /> }
+function GrantSetup() {
+  const t = useT(); const { section } = useParams()
+  return <ModuleSetup module="finance" sections={['grants', 'budget-lines', 'organisations']} current={section} base="/grants/setup" title={t('grt.setupTitle')} intro={t('grt.setupSub')} />
+}
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
 import { initAnalytics } from './lib/analytics'
@@ -70,6 +78,7 @@ function Gate() {
         <Route path="stock" element={<StockOverview />} />
         <Route path="stock/move" element={<StockMove />} />
         <Route path="stock/distribute" element={<Distribute />} />
+        <Route path="stock/changes/:moveId" element={<StockChange />} />
         <Route path="grants" element={<GrantsOverview />} />
         <Route path="grants/transactions" element={<Transactions />} />
         <Route path="grants/new" element={<RecordTxn />} />
@@ -81,6 +90,9 @@ function Gate() {
         <Route path="jobs/:jobId" element={<JobDetail />} />
         <Route path="jobs/:jobId/edit" element={<JobEdit />} />
         <Route path="jobs/placements" element={<Placements />} />
+        <Route path="jobs/employers" element={<Employers />} />
+        <Route path="grants/setup" element={<GrantSetup />} />
+        <Route path="grants/setup/:section" element={<GrantSetup />} />
         <Route path="admin" element={<Admin />} />
         <Route path="admin/:section" element={<Admin />} />
       </Route>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { TriangleAlert } from 'lucide-react'
 import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
@@ -26,6 +27,7 @@ export function StockOverview() {
   const [site, setSite] = useState('')
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
+  const [params] = useSearchParams()
 
   const onHand = useMemo(() => balances(moves.data ?? []), [moves.data])
   const people = useMemo(() => new Map((enr.data ?? []).map(e => [e.person.id, e.person.person_pii?.full_name ?? ''])), [enr.data])
@@ -64,6 +66,7 @@ export function StockOverview() {
           <ButtonLink to="/stock/move" variant="quiet">{t('nav.recordMove')}</ButtonLink>
         </div>}
       </div>
+      {params.get('edited') && <Notice kind="success">{t('stk.edited')}</Notice>}
       {low.length > 0 && (
         <Notice kind="error"><TriangleAlert aria-hidden className="mr-1 inline size-4" />{t('stk.lowCount', { n: low.length })} {low.slice(0, 4).map(x => `${x.i.name} (${x.s.name.replace(/^ZP School /, '')})`).join(', ')}{low.length > 4 ? '…' : ''}</Notice>
       )}
@@ -121,8 +124,9 @@ export function StockOverview() {
                 {pageRows.map(m => {
                   const d = effect(m)
                   return (
-                    <tr key={m.id} className="border-b border-line last:border-0 align-top">
-                      <td className="whitespace-nowrap px-4 py-2 tabular-nums">{fmtDate(m.moved_on)}</td>
+                    <tr key={m.id} className="relative border-b border-line last:border-0 align-top hover:bg-paper">
+                      {/* The date is the row's link to correct it; it stretches over the whole row. */}
+                      <td className="whitespace-nowrap px-4 py-2 tabular-nums"><Link to={`/stock/changes/${m.id}`} aria-label={t('stk.openChange', { item: itemName(m.inventory_item_id), date: fmtDate(m.moved_on) })} className="after:absolute after:inset-0">{fmtDate(m.moved_on)}</Link></td>
                       <td className="px-3 py-2">{itemName(m.inventory_item_id)}</td>
                       <td className="px-3 py-2">{siteName(m.site_id)}</td>
                       <td className="px-3 py-2">{what(m)}{m.attributes?.note && <span className="block text-[13px] text-ink-soft">{m.attributes.note}</span>}</td>

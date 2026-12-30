@@ -5,7 +5,7 @@ import { track } from './analytics'
 export type Item = { id: string; name: string; item_type: string | null; category: string | null; unit: string | null; unit_price: number | null
   attributes: { reorder_level?: number; retired?: boolean } | null }
 export type Movement = { id: string; inventory_item_id: string; site_id: string | null; recipient_person_id: string | null; recipient_site_id: string | null
-  movement_type: string; quantity: number; moved_on: string | null; attributes: { note?: string; counted?: number; from_site_id?: string } | null; created_at?: string | null }
+  movement_type: string; quantity: number; moved_on: string | null; attributes: { note?: string; counted?: number; from_site_id?: string; pair_id?: string } | null; created_at?: string | null; created_by?: string | null; updated_at?: string | null; last_updated_by?: string | null }
 
 /**
  * How each kind of movement changes a school's stock. A stock count stores the difference it found (plus or minus),
@@ -51,8 +51,9 @@ export async function saveMove(f: MoveForm, onHand: number, clientId: string) {
   if (f.kind === 'stock_check') {
     changes.push({ table: 'stock_movement', op: 'insert', row: { id: uuid(), ...base, site_id: f.site, movement_type: 'stock_check', quantity: n - onHand, attributes: { counted: n, note } } })
   } else if (f.kind === 'dispatched') {
-    changes.push({ table: 'stock_movement', op: 'insert', row: { id: uuid(), ...base, site_id: f.site, recipient_site_id: f.to_site, movement_type: 'dispatched', quantity: n, attributes: { note } } })
-    changes.push({ table: 'stock_movement', op: 'insert', row: { id: uuid(), ...base, site_id: f.to_site, movement_type: 'received', quantity: n, attributes: { from_site_id: f.site, note } } })
+    const out = uuid(), into = uuid()
+    changes.push({ table: 'stock_movement', op: 'insert', row: { id: out, ...base, site_id: f.site, recipient_site_id: f.to_site, movement_type: 'dispatched', quantity: n, attributes: { note, pair_id: into } } })
+    changes.push({ table: 'stock_movement', op: 'insert', row: { id: into, ...base, site_id: f.to_site, movement_type: 'received', quantity: n, attributes: { from_site_id: f.site, note, pair_id: out } } })
   } else {
     changes.push({ table: 'stock_movement', op: 'insert', row: { id: uuid(), ...base, site_id: f.site, movement_type: f.kind, quantity: n, attributes: { note } } })
   }
@@ -67,4 +68,44 @@ export async function distribute(itemId: string, siteId: string, given: Record<s
   await saveRows(changes)
   track('items_distributed', { students: changes.length, online: navigator.onLine, offline_mode: OFFLINE })
   return changes.length
+}
+
+/** The other half of a transfer between schools (the "in" row for an "out" row, or the reverse). */
+export function transferPair(m: Movement, all: Movement[]) {
+  if (m.attributes?.pair_id) return all.find(x => x.id === m.attributes!.pair_id) ?? null
+  if (m.movement_type === 'dispatched') return all.find(x => x.id !== m.id && x.movement_type === 'received' && x.site_id === m.recipient_site_id && x.attributes?.from_site_id === m.site_id
+    && x.inventory_item_id === m.inventory_item_id && x.moved_on === m.moved_on && x.quantity === m.quantity) ?? null
+  if (m.movement_type === 'received' && m.attributes?.from_site_id) return all.find(x => x.id !== m.id && x.movement_type === 'dispatched' && x.site_id === m.attributes!.from_site_id && x.recipient_site_id === m.site_id
+    && x.inventory_item_id === m.inventory_item_id && x.moved_on === m.moved_on && x.quantity === m.quantity) ?? null
+  return null
+}
+
+export type EditForm = { moved_on: string; quantity: string; note: string }
+
+/**
+ * Entry rules when correcting a movement. `without` is what the school would hold if this movement had never happened,
+ * so going out can't take stock below zero and a count is turned back into the difference it found.
+ */
+export function editProblems(m: Movement, f: EditForm, without: number) {
+  const e: Record<string, string> = {}
+  if (!f.moved_on) e.moved_on = 'v.date'
+  else if (f.moved_on > todayIso()) e.moved_on = 'v.notFuture'
+  const n = Number(f.quantity)
+  if (f.quantity.trim() === '' || !Number.isInteger(n)) e.quantity = 'v.wholeNumber'
+  else if (m.movement_type === 'stock_check' ? n < 0 : n <= 0) e.quantity = m.movement_type === 'stock_check' ? 'v.notNegative' : 'v.positive'
+  else if (SIGN[m.movement_type] === -1 && n > without) e.quantity = 'v.moreThanStock'
+  if ((m.movement_type === 'damaged' || m.movement_type === 'lost') && !f.note.trim()) e.note = 'v.moveNote'
+  return e
+}
+
+/** Saves a corrected movement; a transfer's other half gets the same date and quantity. */
+export async function saveEdit(m: Movement, f: EditForm, without: number, all: Movement[]) {
+  const n = Number(f.quantity), note = f.note.trim() || undefined
+  const attributes = { ...(m.attributes ?? {}), note, ...(m.movement_type === 'stock_check' ? { counted: n } : {}) }
+  const quantity = m.movement_type === 'stock_check' ? n - without : n
+  const changes: Change[] = [{ table: 'stock_movement', op: 'update', row: { id: m.id, moved_on: f.moved_on, quantity, attributes } }]
+  const pair = transferPair(m, all)
+  if (pair) changes.push({ table: 'stock_movement', op: 'update', row: { id: pair.id, moved_on: f.moved_on, quantity: n, attributes: { ...(pair.attributes ?? {}), note } } })
+  await saveRows(changes)
+  track('stock_move_edited', { kind: m.movement_type, online: navigator.onLine, offline_mode: OFFLINE })
 }

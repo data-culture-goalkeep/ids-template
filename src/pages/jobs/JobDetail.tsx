@@ -12,6 +12,7 @@ import { ACTIVE_STAGES, addCandidates, moveCandidate, nextStages, payRange, type
 import { Badge, Button, ButtonLink, Field, Input, Notice, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 import { usePaged } from '../../components/ListTools'
+import { AuditInfo } from '../../components/AuditInfo'
 
 /** One job opening and its candidates, stage by stage. */
 export function JobDetail() {
@@ -92,6 +93,7 @@ export function JobDetail() {
         )}
         <div className="px-4">{pager}</div>
       </section>
+      <AuditInfo row={job} />
     </div>
   )
 }
@@ -158,7 +160,7 @@ function Candidate({ p, name, ext, av, canEdit, months, followUps, clientId, onD
       </div>
       {open && (
         <fieldset {...bind} disabled={busy} className="mt-3 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('job.moveFor', { name })}>
-          <Field label={t('job.newStage')}><Select value={f.stage} options={next.map(s => ({ value: s, label: av.label('placement_stage', s) }))} onChange={e => setF({ ...f, stage: e.target.value })} /></Field>
+          <Field label={t('job.newStage')} info={t('info.stage')}><Select value={f.stage} options={next.map(s => ({ value: s, label: av.label('placement_stage', s) }))} onChange={e => setF({ ...f, stage: e.target.value })} /></Field>
           <Field label={t('job.onDate')}><Input type="date" max={todayIso()} value={f.on} onChange={e => setF({ ...f, on: e.target.value })} /></Field>
           {f.stage === 'joined' && <Field label={t('job.startingPay')} hint={months.length ? t('job.checksBooked', { months: months.join(', ') }) : undefined}><Input inputMode="numeric" value={f.monthly_pay} onChange={e => setF({ ...f, monthly_pay: e.target.value.replace(/\D/g, '') })} /></Field>}
           {ending && <div className="sm:col-span-2"><Field label={t('job.why')} required><Input value={f.exit_reason} onChange={e => setF({ ...f, exit_reason: e.target.value })} /></Field></div>}

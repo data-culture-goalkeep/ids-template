@@ -9,6 +9,7 @@ import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { dateProblem, levelFor, questionText, roundOpen, saveAssessment, sortQuestions, type Assessment, type Question, type Response, type Round, type Tool } from '../../lib/assessments'
 import { Badge, Button, Field, Input, Notice, Segmented } from '../../components/ui'
+import { AuditInfo } from '../../components/AuditInfo'
 
 export function AssessmentEntry() {
   const { roundId = '', personId = '' } = useParams()
@@ -165,6 +166,7 @@ function Entry({ round, tool, questions, existing, responses, history, rounds, a
           </div>
         )}
       </div>
+      <AuditInfo row={existing} />
     </div>
   )
 }

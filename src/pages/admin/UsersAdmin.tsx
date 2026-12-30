@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useSession } from '../../lib/session'
 import { useT } from '../../lib/i18n'
-import { saveRows, useRows, uuid, type Change } from '../../lib/store'
+import { saveRows, todayIso, useRows, uuid, type Change } from '../../lib/store'
 import { useUnsavedChanges } from '../../lib/unsaved'
 import { track } from '../../lib/analytics'
 import { OFFLINE } from '../../lib/powersync'
-import { useStaff } from '../../lib/staff'
+import { staffChanges, useStaff } from '../../lib/staff'
 import { Badge, Button, Field, Input, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 import { usePaged } from '../../components/ListTools'
@@ -15,6 +15,7 @@ type Role = { id: string; name: string; description: string | null }
 type UserRole = { id: string; app_user_id: string; role_id: string }
 type Draft = { role_id: string; status: string; person_id: string }
 
+const NEW = '__new_staff__'
 const ROLE_ORDER = ['admin', 'program_manager', 'field_staff', 'funder_viewer']
 export const roleLabel = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, ' ')
 const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
@@ -61,7 +62,7 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
     .sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || a.display_name.localeCompare(b.display_name))
   const { pageRows, pager, anchor } = usePaged(shown, 'users', [q])
   const set = (id: string, k: keyof Draft, v: string) => setDrafts(d => ({ ...d, [id]: { ...d[id], [k]: v } }))
-  const takenPerson = (pid: string, except: string) => !!pid && Object.entries(drafts).some(([id, d]) => id !== except && d.person_id === pid)
+  const takenPerson = (pid: string, except: string) => !!pid && pid !== NEW && Object.entries(drafts).some(([id, d]) => id !== except && d.person_id === pid)
 
   function problems(): string | null {
     const activeAdmins = users.filter(u => drafts[u.id].status === 'active' && drafts[u.id].role_id === adminId)
@@ -77,7 +78,9 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
     const ch: Change[] = []
     for (const u of changed) {
       const d = drafts[u.id], was = start[u.id]
-      if (d.status !== was.status || d.person_id !== was.person_id) ch.push({ table: 'app_user', op: 'update', row: { id: u.id, status: d.status, person_id: d.person_id || null } })
+      let pid = d.person_id
+      if (pid === NEW) { const s_ = newStaff(u.display_name, u.email); pid = s_.pid; ch.push(...s_.changes) }
+      if (d.status !== was.status || d.person_id !== was.person_id) ch.push({ table: 'app_user', op: 'update', row: { id: u.id, status: d.status, person_id: pid || null } })
       if (d.role_id !== was.role_id) {
         const link = roleOf(u.id)
         ch.push(link ? { table: 'user_role', op: 'update', row: { id: link.id, role_id: d.role_id } } : { table: 'user_role', op: 'insert', row: { id: uuid(), client_id: clientId, app_user_id: u.id, role_id: d.role_id } })
@@ -97,10 +100,12 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
     if (takenPerson(nu.person_id, '')) e.person_id = 'v.staffTaken'
     setNuErr(e); if (Object.keys(e).length) return
     const id = uuid()
+    const made = nu.person_id === NEW ? newStaff(nu.display_name.trim(), email) : null
     setBusy(true)
     try {
       await saveRows([
-        { table: 'app_user', op: 'insert', row: { id, client_id: clientId, display_name: nu.display_name.trim(), email, status: 'active', person_id: nu.person_id || null } },
+        ...(made?.changes ?? []),
+        { table: 'app_user', op: 'insert', row: { id, client_id: clientId, display_name: nu.display_name.trim(), email, status: 'active', person_id: made?.pid ?? (nu.person_id || null) } },
         { table: 'user_role', op: 'insert', row: { id: uuid(), client_id: clientId, app_user_id: id, role_id: nu.role_id } },
       ])
       allow(); track('user_added', { role: roles.find(r => r.id === nu.role_id)?.name ?? '', offline_mode: OFFLINE })
@@ -108,6 +113,9 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
     } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
   }
   const roleOptions = roles.map(r => ({ value: r.id, label: roleLabel(r.name) }))
+  // "Create a staff record" picks this placeholder; the staff record is made, with the user's name and email, when the change is saved.
+  const newStaff = (name: string, email: string | null) => staffChanges({ full_name: name, phone: '', email: email ?? '', gender: '', site_id: '', joined_on: todayIso() }, { clientId, programId: null })
+  const peopleFor = (name: string, pid: string) => pid === NEW ? [{ value: NEW, label: t('usr.newStaffFor', { name: name || t('usr.thisUser') }) }, ...people] : people
   const ne = (k: string) => nuErr[k] ? t(nuErr[k]) : undefined
 
   return (
@@ -129,8 +137,9 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
         <fieldset disabled={busy} className="grid gap-3 rounded-lg border border-forest/40 bg-white p-4 sm:grid-cols-2" aria-label={t('usr.add')}>
           <Field label={t('usr.name')} required error={ne('display_name')}><Input aria-invalid={!!ne('display_name')} value={nu.display_name} onChange={e => setNu({ ...nu, display_name: e.target.value })} /></Field>
           <Field label={t('usr.email')} required hint={t('usr.emailHint')} error={ne('email')}><Input type="email" aria-invalid={!!ne('email')} value={nu.email} onChange={e => setNu({ ...nu, email: e.target.value })} /></Field>
-          <Field label={t('usr.role')} required error={ne('role_id')}><Select aria-invalid={!!ne('role_id')} value={nu.role_id} options={roleOptions} onChange={e => setNu({ ...nu, role_id: e.target.value })} /></Field>
-          <Field label={t('usr.staffRecord')} hint={t('usr.staffHint')} error={ne('person_id')}><Lookup label={t('usr.staffRecord')} value={nu.person_id} allLabel={t('usr.noStaff')} options={people} onChange={v => setNu({ ...nu, person_id: v })} /></Field>
+          <Field label={t('usr.role')} info={t('info.userRole')} required error={ne('role_id')}><Select aria-invalid={!!ne('role_id')} value={nu.role_id} options={roleOptions} onChange={e => setNu({ ...nu, role_id: e.target.value })} /></Field>
+          <Field label={t('usr.staffRecord')} info={t('info.staffRecord')} hint={t('usr.staffHint')} error={ne('person_id')}><Lookup label={t('usr.staffRecord')} value={nu.person_id} allLabel={t('usr.noStaff')} options={peopleFor(nu.display_name.trim(), nu.person_id)} onChange={v => setNu({ ...nu, person_id: v })}
+            createLabel={t('usr.createStaff')} onCreate={() => setNu({ ...nu, person_id: NEW })} /></Field>
           <div className="flex flex-wrap gap-3 sm:col-span-2">
             <Button onClick={addUser}>{busy ? t('common.saving') : t('usr.saveNew')}</Button>
             <Button variant="quiet" onClick={() => { setAdding(false); setNu(blank); setNuErr({}) }}>{t('common.cancel')}</Button>
@@ -152,7 +161,8 @@ function Editor({ users, roles, links, people, canEdit, me, clientId }: { users:
               </div>
               <Field label={t('usr.role')}><Select aria-label={`${t('usr.role')}, ${u.display_name}`} disabled={!canEdit || self} value={d.role_id} placeholder={t('usr.noRole')} options={roleOptions} onChange={e => set(u.id, 'role_id', e.target.value)} /></Field>
               <Field label={t('f.status')}><Select aria-label={`${t('f.status')}, ${u.display_name}`} disabled={!canEdit || self} value={d.status} options={[{ value: 'active', label: t('usr.active') }, { value: 'suspended', label: t('usr.suspended') }]} onChange={e => set(u.id, 'status', e.target.value)} /></Field>
-              <Field label={t('usr.staffRecord')}><Lookup label={`${t('usr.staffRecord')}, ${u.display_name}`} disabled={!canEdit} value={d.person_id} allLabel={t('usr.noStaff')} options={people} onChange={v => set(u.id, 'person_id', v)} /></Field>
+              <Field label={t('usr.staffRecord')}><Lookup label={`${t('usr.staffRecord')}, ${u.display_name}`} disabled={!canEdit} value={d.person_id} allLabel={t('usr.noStaff')} options={peopleFor(u.display_name, d.person_id)} onChange={v => set(u.id, 'person_id', v)}
+                createLabel={canEdit && !d.person_id ? t('usr.createStaff') : undefined} onCreate={() => set(u.id, 'person_id', NEW)} /></Field>
             </li>
           )
         })}
