@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarCheck, ClipboardList, PanelLeft, Settings, Users, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, ClipboardList, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { LANGS, useLang } from '../lib/lang'
 import type { Lang } from '../lib/data'
@@ -29,7 +29,7 @@ export function useModules(): Mod[] {
       tabs: [{ to: '/assessments', label: t('nav.rounds'), end: true }] },
     ...MORE_MODULES(t),
     { key: 'admin', path: '/admin', icon: Settings, title: t('mod.admin'), group: 'admin',
-      tabs: [{ to: '/admin', label: t('adm.rounds'), end: true }, { to: '/admin/lists', label: t('adm.lists') }] },
+      tabs: [{ to: '/admin', label: t('adm.settingsTab') }] },
   ]
 }
 
@@ -39,14 +39,28 @@ const inModule = (m: Mod, path: string) => m.path === '/' ? path === '/' || path
 const SIDEBAR_COOKIE = 'sidebar_state'
 const startOpen = () => !document.cookie.split('; ').includes(`${SIDEBAR_COOKIE}=false`)
 
-function MenuToggle() {
+/** Opens the menu panel on phones and tablets; on wide screens the menu has its own collapse button. */
+function MobileMenuButton() {
   const t = useT()
-  const { toggleSidebar, open, isMobile, openMobile } = useSidebar()
-  const expanded = isMobile ? openMobile : open
+  const { toggleSidebar, openMobile } = useSidebar()
   return (
-    <button onClick={toggleSidebar} aria-label={expanded ? t('nav.collapse') : t('nav.openMenu')} aria-expanded={expanded}
-      className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-forest-dark">
+    <button onClick={toggleSidebar} aria-label={t('nav.openMenu')} aria-expanded={openMobile}
+      className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-forest-dark lg:hidden">
       <PanelLeft aria-hidden className="size-5" />
+    </button>
+  )
+}
+
+/** Collapse to icons, or expand again: sits in the menu's own header. */
+function CollapseButton() {
+  const t = useT()
+  const { toggleSidebar, open, isMobile } = useSidebar()
+  if (isMobile) return null
+  const Icon = open ? PanelLeftClose : PanelLeftOpen
+  return (
+    <button onClick={toggleSidebar} aria-label={open ? t('nav.collapse') : t('nav.expand')} aria-expanded={open} title={open ? t('nav.collapse') : t('nav.expand')}
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-sidebar-accent hover:text-ink">
+      <Icon aria-hidden className="size-5" />
     </button>
   )
 }
@@ -100,12 +114,13 @@ function Shell() {
     <>
       <Sidebar collapsible="icon" aria-label={t('nav.modules')}>
         <SidebarHeader>
-          <div className="flex items-center gap-2 px-1 py-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <div className="flex items-center gap-2 px-1 py-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-forest text-[13px] font-bold text-white">IDS</span>
-            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
               <p className="truncate font-semibold leading-tight">Goalkeep IDS</p>
               <p className="truncate text-[13px] text-ink-soft">{appUser?.client_name}</p>
             </div>
+            <CollapseButton />
           </div>
         </SidebarHeader>
         <SidebarContent><nav aria-label={t('nav.modules')}><ModuleMenu mods={mods} /></nav></SidebarContent>
@@ -115,7 +130,7 @@ function Shell() {
       <SidebarInset className="min-w-0 bg-paper">
         <header className="bg-forest text-white">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3">
-            <MenuToggle />
+            <MobileMenuButton />
             <div className="mr-auto min-w-0">
               <p className="truncate text-[13px] text-white/70 lg:hidden">{appUser?.client_name}</p>
               <p className="font-semibold">{current.title}</p>
@@ -126,7 +141,7 @@ function Shell() {
             </label>
             <button onClick={signOut} className="min-h-9 text-[13px] text-white/80 underline-offset-2 hover:underline">{t('app.signOut', { name: appUser?.display_name ?? '' })}</button>
           </div>
-          <nav aria-label={current.title} className="mx-auto flex max-w-5xl gap-6 overflow-x-auto px-4">
+          <nav aria-label={current.title} className="mx-auto flex w-full min-w-0 max-w-5xl gap-6 overflow-x-auto px-4">
             {current.tabs.map((x, i) => <NavLink key={x.to} to={x.to} end={x.end} className={tab}>{i + 1} · {x.label}</NavLink>)}
           </nav>
         </header>

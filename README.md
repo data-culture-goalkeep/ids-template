@@ -48,6 +48,8 @@ values ('<client id>', '<new app_user id>', (select id from ids.app_role where c
 
 ## Modules and the left menu
 
+Every module's setup tables are editable under Admin (grouped by module), including stock items, grants, budget lines and organizations. Nothing is deleted there: items are retired and organizations closed.
+
 The app has three modules, listed in the left menu (a drawer on phones). Each person sees only the modules their role can open:
 `client_config` key `modules.enabled` switches a module on for a client, and `role_module_access` sets each role to editable,
 read-only or hidden. The database's row-level security still decides what can actually be read or written.
@@ -59,6 +61,8 @@ read-only or hidden. The database's row-level security still decides what can ac
 | education | Assessments | rounds with progress; one class per round with scores and levels; per-student scoring with baseline comparison, "Save and next", and partial entries | assessment_round, assessment_tool, assessment_question, assessment, assessment_response |
 | case | Cases & follow-ups | open cases with overdue follow-ups first; open a case (student lookup, concern, risk, summary, first follow-up); case page with follow-up timeline, risk and status, close and reopen | case (summary in `attributes.summary`), follow_up (`follow_up_type = 'case'`) |
 | mel_framework | Indicators & targets | month overview: every indicator by school against its target; monthly entry per school: draft → submitted → verified (by someone other than the submitter) or sent back with a note | outcome, indicator, target, indicator_value |
+| inventory | Stock & distribution | stock on hand per item and school (low stock flagged against each item's reorder level); give an item to a whole class (students who already got it this year start unticked; can't give more than the school holds); record deliveries, transfers between schools (writes an out and an in row), returns, damage, losses and stock counts | inventory_item, stock_movement |
+| finance | Grants & spending | each grant's approved, received, spent and in-hand amounts, spending pace against time elapsed, and each budget line against its budget; record money received, expenses and refunds (date must fall within the grant; going over a budget line needs a reason); transactions list with search and review by someone other than the person who entered it | organisation, grant_award, grant_budget_line, finance_transaction |
 | admin | Admin | assessment rounds (status and dates); dropdown lists (labels in four languages, order, shown or hidden, translation checked) | assessment_round, allowed_value |
 
 Sessions, Assessments, Cases, Indicators and Admin read and write through `src/lib/store.ts`, which works the same online and offline.

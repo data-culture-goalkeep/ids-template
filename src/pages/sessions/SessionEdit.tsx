@@ -5,6 +5,7 @@ import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/d
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
+import { useSetting } from '../../lib/settings'
 import { useModuleAccess } from '../../lib/modules'
 import { COUNTS_AS_THERE, saveSession, sessionSchema, type Attendance, type Session, type SessionForm } from '../../lib/sessions'
 import { Button, Field, Input, Notice, Section, Segmented, Select } from '../../components/ui'
@@ -49,15 +50,19 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
   const enr = useEnrollments(client_id, year.id)
   const subjects = useRows<{ id: string; name: string }>('subject', { client_id })
   const others = useRows<Session>('session', { client_id }, { order: 'planned_on' })
+  const defaultMinutes = useSetting<number>('sessions.default_minutes', 45)
 
   const classes = cohorts.filter(c => c.time_period_id === year.id || c.id === session?.cohort_id)
   const classOptions = classes.map(c => ({ value: c.id, label: c.name, hint: sites.find(s => s.id === c.site_id)?.name }))
   const [form, setForm] = useState<SessionForm>(() => ({
     cohort_id: session?.cohort_id ?? params.get('class') ?? '', status: session?.status ?? 'held',
     date: session?.held_on ?? session?.planned_on ?? todayIso(), topic: session?.topic ?? '', subject_id: session?.subject_id ?? '',
-    mode: session?.mode ?? 'in_person', duration_minutes: session?.duration_minutes != null ? String(session.duration_minutes) : '', cancel_reason: session?.cancel_reason ?? '',
+    mode: session?.mode ?? 'in_person', duration_minutes: session?.duration_minutes != null ? String(session.duration_minutes) : session ? '' : String(defaultMinutes), cancel_reason: session?.cancel_reason ?? '',
   }))
   const set = (k: keyof SessionForm) => (v: string) => setForm(f => ({ ...f, [k]: v }))
+  // The default length (an Admin setting) may arrive after the form opens: apply it to a new session not yet edited.
+  const [touchedLen, setTouchedLen] = useState(false)
+  useEffect(() => { if (!session && !touchedLen) setForm(f => ({ ...f, duration_minutes: String(defaultMinutes) })) }, [defaultMinutes, session, touchedLen])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -135,7 +140,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
             <Select value={form.mode} placeholder={t('f.notRecorded')} options={av.options('session_mode')} onChange={ev => set('mode')(ev.target.value)} />
           </Field>
           <Field label={t('f.duration')} error={e('duration_minutes')}>
-            <Input inputMode="numeric" aria-invalid={!!e('duration_minutes')} value={form.duration_minutes} onChange={ev => set('duration_minutes')(ev.target.value)} />
+            <Input inputMode="numeric" aria-invalid={!!e('duration_minutes')} value={form.duration_minutes} onChange={ev => { setTouchedLen(true); set('duration_minutes')(ev.target.value) }} />
           </Field>
           {!held && form.status !== 'planned' && (
             <Field label={t('f.cancelReason')} required error={e('cancel_reason')}>

@@ -3,10 +3,11 @@ import { useSession } from '../../lib/session'
 import { useAllowedValues, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
-import { saveRows, useRows } from '../../lib/store'
+import { saveRows, todayIso, useRows, uuid } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import type { Assessment, Round, Tool } from '../../lib/assessments'
 import { Badge, Button, Field, Input, Notice, Select } from '../../components/ui'
+import { Lookup } from '../../components/Lookup'
 
 /** Admin: open, close or plan each assessment round, and set its date window. */
 export function AdminRounds() {
@@ -38,6 +39,7 @@ export function AdminRounds() {
         <h1 className="text-2xl font-bold">{t('adm.rounds')}</h1>
         <p className="text-ink-soft">{t('adm.roundsSub')}</p>
       </div>
+      {access('admin') === 'editable' && <NewRound tools={tools.data ?? []} rounds={rounds.data ?? []} years={years} av={av} cohorts={setup.data?.cohorts ?? []} programId={setup.data?.programs[0]?.id ?? null} />}
       {byYear.length === 0 && <Notice>{t('asm.noRounds')}</Notice>}
       {byYear.map(({ y, list }) => (
         <section key={y.id} className="space-y-3" aria-labelledby={`y-${y.id}`}>
@@ -92,5 +94,74 @@ function RoundRow({ round, tool, entered, av, canEdit }: { round: Round; tool?: 
       {changed && v.status === 'closed' && round.status === 'open' && <p className="mt-2 text-[14px] text-ink-soft">{t('adm.closeNote')}</p>}
       {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
     </div>
+  )
+}
+
+/** Adds a round: which tool, which kind of round, which year, when it is open, and optionally just one class. */
+function NewRound({ tools, rounds, years, av, cohorts, programId }: {
+  tools: Tool[]; rounds: Round[]; years: { id: string; name: string; start_date: string; end_date: string }[]; av: ReturnType<typeof useAllowedValues>
+  cohorts: { id: string; name: string; time_period_id: string | null }[]; programId: string | null
+}) {
+  const { appUser } = useSession()
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const blank = { assessment_tool_id: tools.find(x => (x as any).status !== 'retired')?.id ?? '', round_type: '', time_period_id: years.find(y => y.start_date <= todayIso() && todayIso() <= y.end_date)?.id ?? years[0]?.id ?? '', label: '', window_start: '', window_end: '', status: 'planned', cohort_id: '' }
+  const [v, setV] = useState(blank)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof typeof v) => (x: string) => setV(o => {
+    const n = { ...o, [k]: x }
+    // Suggest a label from the round type and year until someone types their own.
+    const auto = (r: typeof o) => [av.label('round_type', r.round_type), years.find(y => y.id === r.time_period_id)?.name.replace(/^AY /, '')].filter(Boolean).join(' ')
+    if ((k === 'round_type' || k === 'time_period_id') && (!o.label || o.label === auto(o))) n.label = auto(n)
+    return n
+  })
+  const dup = rounds.find(r => r.assessment_tool_id === v.assessment_tool_id && r.round_type === v.round_type && r.time_period_id === v.time_period_id && (r.cohort_id ?? '') === v.cohort_id)
+
+  async function save() {
+    setMsg(null)
+    const e: Record<string, string> = {}
+    for (const k of ['assessment_tool_id', 'round_type', 'time_period_id', 'label', 'window_start', 'window_end'] as const) if (!v[k].trim()) e[k] = 'adm.required'
+    if (!e.window_end && !e.window_start && v.window_end < v.window_start) e.window_end = 'adm.windowOrder'
+    setErrors(e); if (Object.keys(e).length) return
+    setBusy(true)
+    try {
+      await saveRows([{ table: 'assessment_round', op: 'insert', row: { id: uuid(), client_id: appUser!.client_id, ...v, label: v.label.trim(), cohort_id: v.cohort_id || null, program_id: programId, source_system: 'app' } }])
+      setMsg({ kind: 'success', text: t('adm.roundAdded', { round: v.label.trim() }) }); setV(blank); setOpen(false)
+    } catch (x: any) { setMsg({ kind: 'error', text: t('adm.saveError', { msg: x.message ?? String(x) }) }) } finally { setBusy(false) }
+  }
+  const e = (k: string) => errors[k] ? t(errors[k]) : undefined
+  if (!open) return <div className="space-y-3">{msg && <Notice kind={msg.kind}>{msg.text}</Notice>}<Button type="button" onClick={() => setOpen(true)}>{t('adm.addRound')}</Button></div>
+  return (
+    <section className="rounded-lg border border-forest/40 bg-white p-4" aria-labelledby="new-round-h">
+      <h2 id="new-round-h" className="mb-3 text-lg font-semibold">{t('adm.addRound')}</h2>
+      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label={t('adm.tool')} required error={e('assessment_tool_id')}>
+          <Lookup label={t('adm.tool')} invalid={!!e('assessment_tool_id')} value={v.assessment_tool_id} options={tools.map(x => ({ value: x.id, label: x.name }))} onChange={set('assessment_tool_id')} />
+        </Field>
+        <Field label={t('adm.roundType')} required error={e('round_type')}>
+          <Select aria-invalid={!!e('round_type')} value={v.round_type} placeholder={t('common.choose')} options={av.options('round_type')} onChange={ev => set('round_type')(ev.target.value)} />
+        </Field>
+        <Field label={t('adm.year')} required error={e('time_period_id')}>
+          <Lookup label={t('adm.year')} invalid={!!e('time_period_id')} value={v.time_period_id} options={years.map(y => ({ value: y.id, label: y.name }))} onChange={set('time_period_id')} />
+        </Field>
+        <Field label={t('adm.label')} required hint={t('adm.labelHint')} error={e('label')}>
+          <Input aria-invalid={!!e('label')} value={v.label} onChange={ev => set('label')(ev.target.value)} />
+        </Field>
+        <Field label={t('adm.opens')} required error={e('window_start')}><Input type="date" aria-invalid={!!e('window_start')} value={v.window_start} onChange={ev => set('window_start')(ev.target.value)} /></Field>
+        <Field label={t('adm.closes')} required error={e('window_end')}><Input type="date" aria-invalid={!!e('window_end')} value={v.window_end} onChange={ev => set('window_end')(ev.target.value)} /></Field>
+        <Field label={t('f.status')}><Select value={v.status} options={av.options('round_status')} onChange={ev => set('status')(ev.target.value)} /></Field>
+        <Field label={t('adm.onlyClass')} hint={t('adm.onlyClassHint')}>
+          <Lookup label={t('adm.onlyClass')} value={v.cohort_id} allLabel={t('adm.allClasses')} options={cohorts.filter(c => c.time_period_id === v.time_period_id).map(c => ({ value: c.id, label: c.name }))} onChange={set('cohort_id')} />
+        </Field>
+      </fieldset>
+      {dup && <div className="mt-3"><Notice>{t('adm.dupRound', { round: dup.label })}</Notice></div>}
+      {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
+      <div className="mt-3 flex gap-3">
+        <Button type="button" disabled={busy} onClick={save}>{busy ? t('common.saving') : t('adm.saveNewRound')}</Button>
+        <Button type="button" variant="quiet" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+      </div>
+    </section>
   )
 }

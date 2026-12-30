@@ -49,6 +49,11 @@ streams:
       - SELECT * FROM ids.indicator WHERE client_id IN my_clients
       - SELECT * FROM ids.target WHERE client_id IN my_clients
       - SELECT * FROM ids.indicator_value WHERE client_id IN my_clients
+      - SELECT * FROM ids.organisation WHERE client_id IN my_clients
+      - SELECT * FROM ids.inventory_item WHERE client_id IN my_clients
+      - SELECT * FROM ids.grant_award WHERE client_id IN my_clients
+      - SELECT * FROM ids.grant_budget_line WHERE client_id IN my_clients
+      - SELECT * FROM ids.finance_transaction WHERE client_id IN my_clients
 
   client_people:
     auto_subscribe: true
@@ -65,3 +70,4 @@ streams:
       - SELECT * FROM ids.assessment_response WHERE client_id IN staff_clients
       - SELECT * FROM ids."case" WHERE client_id IN staff_clients
       - SELECT * FROM ids.follow_up WHERE client_id IN staff_clients
+      - SELECT * FROM ids.stock_movement WHERE client_id IN staff_clients

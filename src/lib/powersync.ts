@@ -49,6 +49,13 @@ export const AppSchema = new Schema({
   indicator: new Table({ client_id: t, code: t, name: t, definition: t, unit: t, direction: t, frequency: t, disaggregations: t, data_source: t, outcome_id: t, program_id: t, assessment_tool_id: t, version: i, status: t, ...std }),
   indicator_value: new Table({ client_id: t, indicator_id: t, time_period_id: t, measured_on: t, collected_on: t, program_id: t, site_id: t, cohort_id: t, geographic_unit_id: t, value: r, source: t, status: t, note: t, ...std }, { indexes: { period: ['time_period_id'] } }),
   target: new Table({ client_id: t, indicator_id: t, program_id: t, geographic_unit_id: t, site_id: t, time_period_id: t, applies_to_all: i, period_start: t, period_end: t, target_type: t, target_value: r, ...std }),
+  // Stock & distribution, Grants & spending (Dec 2026)
+  organisation: new Table({ client_id: t, name: t, org_type: t, roles: t, owner_person_id: t, sector: t, geographic_unit_id: t, status: t, ...std }),
+  inventory_item: new Table({ client_id: t, name: t, item_type: t, category: t, organisation_id: t, unit: t, unit_price: r, ...std }),
+  stock_movement: new Table({ client_id: t, inventory_item_id: t, site_id: t, recipient_person_id: t, recipient_site_id: t, movement_type: t, quantity: i, moved_on: t, ...std }, { indexes: { item: ['inventory_item_id'] } }),
+  grant_award: new Table({ client_id: t, funder_id: t, grantee_id: t, program_id: t, name: t, start_date: t, end_date: t, approved_amount: r, currency: t, ...std }),
+  grant_budget_line: new Table({ client_id: t, grant_id: t, budget_head: t, program_id: t, amount: r, ...std }),
+  finance_transaction: new Table({ client_id: t, transaction_type: t, document_type: t, grant_id: t, budget_line_id: t, organisation_id: t, person_id: t, inventory_item_id: t, quantity: r, instalment_no: i, amount: r, currency: t, transacted_on: t, status: t, financial_year: t, ...std }, { indexes: { grant: ['grant_id'] } }),
 })
 
 export const db = OFFLINE ? new PowerSyncDatabase({
@@ -61,7 +68,7 @@ if (db) (window as any)._powersync = db
 /** Columns that are booleans in Postgres but 0/1 in SQLite. */
 export const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active', 'can_see_personal_data', 'is_external', 'adopted', 'applies_to_all'])
 /** Columns that are JSON in Postgres but text in SQLite. */
-export const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses'])
+export const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses', 'roles'])
 const toPostgres = (data: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(data).map(([k, v]) =>
   [k, BOOLEANS.has(k) && (v === 0 || v === 1) ? v === 1 : JSONS.has(k) && typeof v === 'string' ? safeJson(v) : v]))
 export const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return s } }

@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
+import { useSetting } from '../../lib/settings'
 import { useModuleAccess } from '../../lib/modules'
 import { openCase, openCaseSchema, type Case, type OpenCaseForm } from '../../lib/cases'
 import { Button, Field, Input, Notice, Section, Select, Textarea } from '../../components/ui'
@@ -25,7 +26,11 @@ export function CaseNew() {
   const enr = useEnrollments(client_id, year?.id)
   const cases = useRows<Case>('case', { client_id }, { enabled: !!client_id })
   const { access, isLoading } = useModuleAccess()
+  const firstDays = useSetting<number>('cases.first_follow_up_days', 7)
   const [form, setForm] = useState<OpenCaseForm>({ person_id: params.get('person') ?? '', case_type: '', risk_level: '', opened_on: todayIso(), summary: '', next_due: plusDays(todayIso(), 7) })
+  // The setting arrives after the first render: apply it unless someone has already changed the date.
+  const [touchedDue, setTouchedDue] = useState(false)
+  useEffect(() => { if (!touchedDue) setForm(f => ({ ...f, next_due: firstDays ? plusDays(f.opened_on, firstDays) : '' })) }, [firstDays, touchedDue])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -82,7 +87,7 @@ export function CaseNew() {
             <Input type="date" aria-invalid={!!e('opened_on')} max={todayIso()} value={form.opened_on} onChange={ev => set('opened_on')(ev.target.value)} />
           </Field>
           <Field label={t('f.firstFollowUp')} hint={t('cas.firstFollowUpHint')} error={e('next_due')}>
-            <Input type="date" aria-invalid={!!e('next_due')} min={form.opened_on} value={form.next_due} onChange={ev => set('next_due')(ev.target.value)} />
+            <Input type="date" aria-invalid={!!e('next_due')} min={form.opened_on} value={form.next_due} onChange={ev => { setTouchedDue(true); set('next_due')(ev.target.value) }} />
           </Field>
           <div className="sm:col-span-2">
             <Field label={t('f.summary')} required hint={t('cas.summaryHint')} error={e('summary')}>

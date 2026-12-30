@@ -16,13 +16,18 @@ import { SessionEdit } from './pages/sessions/SessionEdit'
 import { Rounds } from './pages/assess/Rounds'
 import { RoundClass } from './pages/assess/RoundClass'
 import { AssessmentEntry } from './pages/assess/AssessmentEntry'
-import { AdminRounds } from './pages/admin/AdminRounds'
+import { Admin } from './pages/admin/Admin'
 import { CaseList } from './pages/cases/CaseList'
 import { CaseNew } from './pages/cases/CaseNew'
 import { CaseDetail } from './pages/cases/CaseDetail'
 import { IndicatorOverview } from './pages/indicators/IndicatorOverview'
 import { IndicatorEntry } from './pages/indicators/IndicatorEntry'
-import { AdminLists } from './pages/admin/AdminLists'
+import { StockOverview } from './pages/stock/StockOverview'
+import { StockMove } from './pages/stock/StockMove'
+import { Distribute } from './pages/stock/Distribute'
+import { GrantsOverview } from './pages/grants/GrantsOverview'
+import { Transactions } from './pages/grants/Transactions'
+import { RecordTxn } from './pages/grants/RecordTxn'
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
 import { initAnalytics } from './lib/analytics'
@@ -55,8 +60,14 @@ function Gate() {
         <Route path="cases/:caseId" element={<CaseDetail />} />
         <Route path="indicators" element={<IndicatorOverview />} />
         <Route path="indicators/enter" element={<IndicatorEntry />} />
-        <Route path="admin" element={<AdminRounds />} />
-        <Route path="admin/lists" element={<AdminLists />} />
+        <Route path="stock" element={<StockOverview />} />
+        <Route path="stock/move" element={<StockMove />} />
+        <Route path="stock/distribute" element={<Distribute />} />
+        <Route path="grants" element={<GrantsOverview />} />
+        <Route path="grants/transactions" element={<Transactions />} />
+        <Route path="grants/new" element={<RecordTxn />} />
+        <Route path="admin" element={<Admin />} />
+        <Route path="admin/:section" element={<Admin />} />
       </Route>
     </Routes>
   )

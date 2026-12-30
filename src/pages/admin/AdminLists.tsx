@@ -143,7 +143,7 @@ function ListEditor({ list, rows, clientId, onMessage: setMsg, canEdit }: { list
   return (
     <div className="space-y-3">
       <fieldset disabled={!canEdit || busy}>
-        <ul className="space-y-3">
+        <ul className="space-y-3" data-config-rows>
           {rows.map(r => editor(r.id, drafts[r.id], (k, v) => set(r.id, k as keyof Draft, v), <>
             <code className="rounded bg-paper px-1.5 py-0.5 text-[13px]">{r.value}</code>
             {r.client_id ? <Badge value="planned" label={t('adm.changed')} /> : <Badge value="closed" label={t('adm.default')} />}
