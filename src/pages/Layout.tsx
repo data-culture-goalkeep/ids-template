@@ -15,7 +15,9 @@ import {
   SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, useSidebar,
 } from '@/components/shadcn/sidebar'
 
-export type Mod = { key: ModuleKey; path: string; icon: LucideIcon; title: string; tabs: { to: string; label: string; end?: boolean }[]; group?: 'admin' }
+export type Mod = { key: ModuleKey; path: string; icon: LucideIcon; title: string; tabs: Tab[]; group?: 'admin' }
+/** A header tab. `match` marks it current for other paths too (the Admin settings tab covers every settings page). */
+export type Tab = { to: string; label: string; end?: boolean; match?: RegExp }
 
 /** The app's modules in menu order. Each module's own pages show as numbered tabs under the header. */
 export function useModules(): Mod[] {
@@ -29,7 +31,8 @@ export function useModules(): Mod[] {
       tabs: [{ to: '/assessments', label: t('nav.rounds'), end: true }] },
     ...MORE_MODULES(t),
     { key: 'admin', path: '/admin', icon: Settings, title: t('mod.admin'), group: 'admin',
-      tabs: [{ to: '/admin', label: t('adm.settingsTab') }] },
+      tabs: [{ to: '/admin/access', label: t('adm.modulesAccess'), match: /^\/admin\/?$/ }, { to: '/admin/lists', label: t('adm.lists') },
+        { to: '/admin/schools', label: t('adm.moduleSettings'), match: /^\/admin\/(?!access|lists)[\w-]+/ }] },
   ]
 }
 
@@ -103,10 +106,12 @@ function Shell() {
   const { lang, setLang } = useLang()
   const t = useT()
   const { pathname } = useLocation()
-  const { access } = useModuleAccess()
+  const { access, settled } = useModuleAccess()
   const all = useModules()
   const mods = all.filter(m => access(m.key) !== 'hidden')
-  const current = all.find(m => inModule(m, pathname)) ?? all[0]
+  // Roles with no module (funder viewers, until funder reports are built) get a page saying so instead of empty screens.
+  const none = settled && mods.length === 0
+  const current = none ? { title: 'Goalkeep IDS', tabs: [] as Tab[] } : all.find(m => inModule(m, pathname)) ?? all[0]
 
   const tab = ({ isActive }: { isActive: boolean }) =>
     `inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-1 text-[15px] font-medium ${isActive ? 'border-marigold text-white' : 'border-transparent text-white/75 hover:text-white'}`
@@ -142,12 +147,22 @@ function Shell() {
             <button onClick={signOut} className="min-h-9 text-[13px] text-white/80 underline-offset-2 hover:underline">{t('app.signOut', { name: appUser?.display_name ?? '' })}</button>
           </div>
           <nav aria-label={current.title} className="mx-auto flex w-full min-w-0 max-w-5xl gap-6 overflow-x-auto px-4">
-            {current.tabs.map((x, i) => <NavLink key={x.to} to={x.to} end={x.end} className={tab}>{i + 1} · {x.label}</NavLink>)}
+            {current.tabs.map((x, i) => <NavLink key={x.to} to={x.to} end={x.end} className={({ isActive }) => tab({ isActive: isActive || !!x.match?.test(pathname) })}>{i + 1} · {x.label}</NavLink>)}
           </nav>
         </header>
         {OFFLINE && <SyncStatus />}
-        <div className="mx-auto w-full max-w-5xl px-4 py-6"><Outlet /></div>
+        <div className="mx-auto w-full max-w-5xl px-4 py-6">{none ? <NoModules funder={!!appUser?.roles.includes('funder_viewer')} /> : <Outlet />}</div>
       </SidebarInset>
     </>
+  )
+}
+
+function NoModules({ funder }: { funder: boolean }) {
+  const t = useT()
+  return (
+    <section className="mx-auto max-w-xl rounded-lg border border-line bg-white p-6" aria-labelledby="none-h">
+      <h1 id="none-h" className="text-xl font-bold">{funder ? t('home.funderTitle') : t('home.noneTitle')}</h1>
+      <p className="mt-2 text-ink-soft">{funder ? t('home.funderBody') : t('home.noneBody')}</p>
+    </section>
   )
 }

@@ -6,8 +6,12 @@ import { track } from './analytics'
 export type Case = {
   id: string; client_id: string; person_id: string; cohort_id: string | null; site_id: string | null; case_type: string | null; opened_on: string | null
   risk_level: string | null; status: string; closed_on: string | null; resolution_type: string | null; closure_reason: string | null
-  attributes: { summary?: string } | null; created_by: string | null
+  attributes: { summary?: string } | null; created_by: string | null; owner_user_id: string | null
 }
+export type StaffUser = { id: string; display_name: string; status: string; attributes: { system?: boolean } | null }
+/** Staff who can own a case: active app users, not the built-in system account. */
+export const staffOptions = (users: StaffUser[] | undefined) => (users ?? []).filter(u => u.status === 'active' && !u.attributes?.system)
+  .map(u => ({ value: u.id, label: u.display_name })).sort((a, b) => a.label.localeCompare(b.label))
 export type FollowUp = { id: string; case_id: string; person_id: string | null; follow_up_type: string | null; due_on: string | null; done_on: string | null
   contact_status: string | null; outcome: string | null; created_at: string | null }
 
@@ -24,6 +28,7 @@ export const openCaseSchema = z.object({
   risk_level: z.string().min(1, 'v.risk'),
   opened_on: z.string().min(1, 'v.openedOn').refine(notFuture, 'v.notFuture'),
   summary: z.string().trim().min(10, 'v.summary'),
+  owner_user_id: z.string().min(1, 'v.owner'),
   next_due: z.string().optional(),
 }).superRefine((v, ctx) => {
   if (v.next_due && v.next_due < v.opened_on) ctx.addIssue({ code: 'custom', path: ['next_due'], message: 'v.dueAfterOpened' })
@@ -50,7 +55,7 @@ const planned = (c: { id: string; client_id: string; person_id: string }, due: s
 
 export async function openCase(f: OpenCaseForm, ctx: { clientId: string; cohortId: string | null; siteId: string | null }) {
   const row = { id: uuid(), client_id: ctx.clientId, person_id: f.person_id, cohort_id: ctx.cohortId, site_id: ctx.siteId, case_type: f.case_type,
-    risk_level: f.risk_level, opened_on: f.opened_on, status: 'open', attributes: { summary: f.summary.trim() } }
+    risk_level: f.risk_level, opened_on: f.opened_on, status: 'open', owner_user_id: f.owner_user_id, attributes: { summary: f.summary.trim() } }
   const changes: Change[] = [{ table: 'case', op: 'insert', row }]
   if (f.next_due) changes.push(planned(row, f.next_due))
   await saveRows(changes)
@@ -70,7 +75,7 @@ export async function logFollowUp(c: Case, f: FollowUpForm, plannedId: string | 
   track('follow_up_logged', { contact_status: f.contact_status, planned: !!plannedId, next_booked: !!f.next_due, online: navigator.onLine, offline_mode: OFFLINE })
 }
 
-export const updateCase = (c: Case, patch: { risk_level?: string; status?: string }) =>
+export const updateCase = (c: Case, patch: { risk_level?: string; status?: string; owner_user_id?: string }) =>
   saveRows([{ table: 'case', op: 'update', row: { id: c.id, ...patch } }])
 
 export async function closeCase(c: Case, f: CloseForm) {

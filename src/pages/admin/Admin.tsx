@@ -12,6 +12,7 @@ import { AccessGrid, SettingEditor } from './SettingsEditors'
 import { AdminRounds } from './AdminRounds'
 import { AdminLists } from './AdminLists'
 import { useMoreAdmin } from './more'
+import { useModules } from '../Layout'
 
 export type Section = { id: string; group: string; label: string; render: (canEdit: boolean) => ReactNode }
 
@@ -22,30 +23,42 @@ export function Admin() {
   const nav = useNavigate()
   const { access, isLoading } = useModuleAccess()
   const sections = useSections()
+  const modules = useModules()
   if (isLoading) return <p>{t('common.loading')}</p>
   if (access('admin') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
-  const current = sections.find(s => s.id === section) ?? sections[0]
-  const groups = [...new Set(sections.map(s => s.group))]
   const canEdit = access('admin') === 'editable'
+  // The first two header tabs are single pages; the third holds each module's settings, with its own menu.
+  const whole = sections.find(s => s.id === section && s.group === GENERAL)
+  if (whole) return <div className="min-w-0 space-y-4">{whole.render(canEdit)}</div>
+  const settings = sections.filter(s => s.group !== GENERAL)
+  const current = settings.find(s => s.id === section) ?? settings[0]
+  const groups = [...new Set(settings.map(s => s.group))]
+  const icon = (g: string) => modules.find(m => m.title === g)?.icon
   return (
-    <div className="grid gap-6 lg:grid-cols-[13rem_1fr]">
-      {/* Section menu: a list on wide screens, a lookup on phones */}
+    <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
+      {/* Section menu: on wide screens, module names head a group of links; on phones, a lookup */}
       <nav aria-label={t('adm.sections')} className="hidden lg:block">
-        {groups.map(g => (
-          <div key={g} className="mb-4">
-            <p className="mb-1 px-2 text-[13px] font-medium text-ink-soft">{g}</p>
-            <ul>
-              {sections.filter(s => s.group === g).map(s => (
-                <li key={s.id}>
-                  <NavLink to={`/admin/${s.id}`} className={({ isActive }) => `flex min-h-10 items-center rounded-md px-2 text-[15px] ${isActive || (s.id === current.id) ? 'bg-accent font-medium text-accent-foreground' : 'hover:bg-white'}`}>{s.label}</NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {groups.map((g, i) => {
+          const Icon = icon(g)
+          return (
+            <section key={g} aria-labelledby={`adm-g-${i}`} className={i ? 'mt-3 border-t border-line pt-3' : ''}>
+              <h2 id={`adm-g-${i}`} className="flex items-center gap-2 px-2 pb-1 text-[13px] font-semibold text-ink">
+                {Icon && <Icon aria-hidden className="size-4 text-forest" />}{g}
+              </h2>
+              <ul className="ml-[15px] border-l border-line pl-2">
+                {settings.filter(s => s.group === g).map(s => (
+                  <li key={s.id}>
+                    <NavLink to={`/admin/${s.id}`} aria-current={s.id === current.id ? 'page' : undefined}
+                      className={`flex min-h-10 items-center rounded-md px-2 text-[15px] text-forest underline-offset-2 hover:bg-white hover:underline ${s.id === current.id ? 'bg-white font-semibold shadow-[inset_3px_0_0_var(--color-forest)]' : ''}`}>{s.label}</NavLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
       </nav>
       <div className="lg:hidden">
-        <Lookup label={t('adm.section')} value={current.id} options={sections.map(s => ({ value: s.id, label: s.label, hint: s.group }))} onChange={v => nav(`/admin/${v}`)} />
+        <Lookup label={t('adm.section')} value={current.id} options={settings.map(s => ({ value: s.id, label: s.label, hint: s.group }))} onChange={v => nav(`/admin/${v}`)} />
       </div>
       <div className="min-w-0 space-y-4">
         <p className="text-[14px] text-ink-soft">{current.group}</p>
@@ -54,6 +67,8 @@ export function Admin() {
     </div>
   )
 }
+
+const GENERAL = 'general'
 
 function useSections(): Section[] {
   const t = useT()
@@ -69,7 +84,7 @@ function useSections(): Section[] {
   const inds = useRows<{ id: string; code: string; name: string }>('indicator', { client_id }, { enabled: !!client_id })
   const byName = (a: any, b: any) => String(a.name).localeCompare(String(b.name))
   const more = useMoreAdmin(t, client_id)
-  const G = { general: t('adm.gGeneral'), core: t('mod.participants'), delivery: t('mod.sessions'), education: t('mod.assessments'), case: t('mod.cases'), mel: t('mod.indicators') }
+  const G = { general: GENERAL, core: t('mod.participants'), delivery: t('mod.sessions'), education: t('mod.assessments'), case: t('mod.cases'), mel: t('mod.indicators') }
 
   return [
     { id: 'access', group: G.general, label: t('adm.modulesAccess'), render: e => <>

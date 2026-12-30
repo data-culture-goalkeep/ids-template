@@ -1,16 +1,35 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Link, type LinkProps } from 'react-router-dom'
+import { ChevronDown, Check, Search } from 'lucide-react'
 import type { Option } from '../lib/data'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
-export function Button({ variant = 'primary', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'quiet' | 'danger' }) {
-  return <button {...p} className={cx(
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-[15px] font-semibold disabled:opacity-50',
-    variant === 'primary' && 'bg-forest text-white hover:bg-forest-dark',
-    variant === 'quiet' && 'border border-line bg-white text-ink hover:bg-paper',
-    variant === 'danger' && 'border border-alert text-alert hover:bg-alert-soft',
-    className)} />
+type Variant = 'primary' | 'quiet' | 'danger' | 'link'
+const buttonClass = (variant: Variant, className?: string) => cx(
+  'inline-flex items-center justify-center gap-2 rounded-md text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-forest/30 disabled:opacity-50',
+  variant !== 'link' && 'min-h-11 px-4 font-semibold',
+  variant === 'primary' && 'bg-forest text-white hover:bg-forest-dark',
+  variant === 'quiet' && 'border border-line bg-white text-ink hover:bg-paper',
+  variant === 'danger' && 'border border-alert text-alert hover:bg-alert-soft',
+  // A small text action inside a list or card, e.g. "Log this follow-up"
+  variant === 'link' && 'min-h-9 px-0 text-[14px] font-medium text-forest underline underline-offset-2 hover:text-forest-dark',
+  className)
+
+/** All buttons in the app. For a button that goes to another page, use ButtonLink rather than a Button inside a Link. */
+export function Button({ variant = 'primary', className, type = 'button', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <button type={type} {...p} className={buttonClass(variant, className)} />
+}
+/** A link that looks like a button (one element, so it's one tab stop and reads as a link). */
+export function ButtonLink({ variant = 'primary', className, ...p }: LinkProps & { variant?: Variant }) {
+  return <Link {...p} className={buttonClass(variant, className)} />
+}
+
+/** A checkbox with its label beside it; the whole row is the tap target. */
+export function Checkbox({ label, className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label?: ReactNode }) {
+  const box = <input type="checkbox" {...p} className={cx('size-5 shrink-0 accent-forest', className)} />
+  if (label === undefined) return box
+  return <label className={cx('inline-flex min-h-11 items-center gap-2 text-[15px]', p.disabled && 'opacity-60')}>{box}{label}</label>
 }
 
 export function Field({ label, error, hint, required, children }: { label: string; error?: string; hint?: string; required?: boolean; children: ReactNode }) {
@@ -24,13 +43,21 @@ export function Field({ label, error, hint, required, children }: { label: strin
   )
 }
 
-const control = 'block w-full min-h-11 rounded-md border border-line bg-white px-3 text-[15px] aria-[invalid=true]:border-alert'
+const control = 'block w-full min-h-11 rounded-md border border-line bg-white px-3 text-[15px] outline-none transition-[color,box-shadow] focus-visible:border-forest focus-visible:ring-[3px] focus-visible:ring-forest/20 aria-[invalid=true]:border-alert disabled:cursor-not-allowed disabled:opacity-60'
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>((p, ref) =>
   <textarea ref={ref} rows={3} {...p} className={cx(control, 'py-2 leading-snug', p.className)} />)
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>((p, ref) =>
   <input ref={ref} {...p} className={cx(control, p.className)} />)
+
+/** Search box with a magnifier inside it. Put it in a Field so it has a visible label. */
+export const SearchInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>>((p, ref) => (
+  <div className="relative">
+    <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
+    <input ref={ref} type="search" {...p} className={cx(control, 'pl-9', p.className)} />
+  </div>
+))
 
 /**
  * Dropdown in the style of shadcn/ui's Native Select: the phone's own picker (best on Android and with screen readers),
@@ -55,9 +82,6 @@ const tone: Record<string, string> = {
   active: 'bg-[#dcefe6] text-forest-dark', completed: 'bg-[#e4e8f5] text-[#2b3a67]',
   dropped_out: 'bg-alert-soft text-alert', transferred: 'bg-marigold-soft text-[#7a5200]', inactive: 'bg-[#eceeed] text-ink-soft',
 }
-export function StatusBadge({ value, label }: { value: string; label: string }) {
-  return <span className={cx('inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium', tone[value] ?? tone.inactive)}>{label}</span>
-}
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -73,12 +97,20 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
     kind === 'error' && 'bg-alert-soft text-alert', kind === 'success' && 'bg-[#dcefe6] text-forest-dark', kind === 'info' && 'bg-marigold-soft text-ink')}>{children}</div>
 }
 
+/** Colors for a chosen option, by value; anything not listed uses the default dark green. */
+export const MARK_TONES: Record<string, string> = {
+  present: 'border-[#2f7a57] bg-[#d9f0e3] text-[#14482f]', absent: 'border-[#c2463b] bg-[#fbe0dd] text-[#8a1f17]',
+  late: 'border-[#b7791f] bg-[#fdf0d3] text-[#6b4405]', excused: 'border-[#5a6b94] bg-[#e4e8f5] text-[#2b3a67]',
+}
+
 /**
  * A row of large tap targets that behaves as one radio group (arrow keys move, one tab stop).
  * Used for attendance marks and question scores, where a dropdown would cost an extra tap per row.
  */
-export function Segmented({ name, label, options, value, onChange, disabled, columns }: {
+export function Segmented({ name, label, options, value, onChange, disabled, columns, tones }: {
   name: string; label: string; options: Option[]; value: string | null; onChange: (v: string) => void; disabled?: boolean; columns?: number
+  /** Per-value classes for the chosen option, e.g. a red Absent. The chosen option also gets a tick, so color isn't the only cue. */
+  tones?: Record<string, string>
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
@@ -88,10 +120,10 @@ export function Segmented({ name, label, options, value, onChange, disabled, col
           <label key={o.value} className={cx(
             'relative flex min-h-11 min-w-11 cursor-pointer select-none items-center justify-center rounded-md border px-1.5 text-center text-[14px] font-medium leading-tight',
             'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-forest/30',
-            on ? 'border-forest bg-forest text-white' : 'border-line bg-white text-ink hover:bg-paper',
+            on ? (tones?.[o.value] ? cx('border-2', tones[o.value]) : 'border-forest bg-forest text-white') : 'border-line bg-white text-ink hover:bg-paper',
             disabled && 'cursor-not-allowed opacity-60')}>
             <input type="radio" name={name} value={o.value} checked={on} disabled={disabled} onChange={() => onChange(o.value)} className="sr-only" />
-            {o.label}
+            {on && tones?.[o.value] && <Check aria-hidden className="mr-1 size-4 shrink-0" />}{o.label}
           </label>
         )
       })}

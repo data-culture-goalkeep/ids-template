@@ -8,7 +8,7 @@ import { useLang } from '../lib/lang'
 import { useT } from '../lib/i18n'
 import { updateEnrollment, type EnrollmentForm, type Existing } from '../lib/enrollment'
 import { EnrollmentFields } from '../components/EnrollmentFields'
-import { Notice, StatusBadge } from '../components/ui'
+import { Badge, Notice } from '../components/ui'
 import { OFFLINE, useHasSynced } from '../lib/powersync'
 import { loadParticipantLocal } from '../lib/local'
 
@@ -70,7 +70,7 @@ export function Participant() {
       <p><Link to="/" className="text-forest underline-offset-2 hover:underline">{t('person.back')}</Link></p>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{pii.full_name ?? t('common.unnamed')}</h1>
-        {current && <StatusBadge value={current.status} label={av.label('enrollment_status', current.status)} />}
+        {current && <Badge value={current.status} label={av.label('enrollment_status', current.status)} />}
       </div>
       <p className="text-ink-soft">{person.external_id ?? t('person.noId')}</p>
       {saved && <Notice kind="success">{saved === 'new' ? t('person.savedNew') : t('person.saved')}</Notice>}
@@ -94,7 +94,7 @@ export function Participant() {
             <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
               <span className="font-medium tabular-nums">{e.time_period?.name}</span>
               <span>{t('common.grade', { g: e.grade ?? '' })}</span>
-              <StatusBadge value={e.status} label={av.label('enrollment_status', e.status)} />
+              <Badge value={e.status} label={av.label('enrollment_status', e.status)} />
               {e.exit_reason && <span className="text-ink-soft">{e.exit_reason}</span>}
             </li>
           ))}

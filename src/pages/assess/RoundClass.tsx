@@ -8,7 +8,7 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { roundOpen, type Assessment, type Round } from '../../lib/assessments'
-import { Badge, Field, Notice, Progress } from '../../components/ui'
+import { Badge, Checkbox, Field, Notice, Progress } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 /** One round, one class at a time: who has been assessed, their score and level, and who is left. */
@@ -85,9 +85,7 @@ export function RoundClass() {
         </div>
       </div>
 
-      <label className="inline-flex min-h-11 items-center gap-2 text-[15px]">
-        <input type="checkbox" className="size-5 accent-forest" checked={todoOnly} onChange={e => setTodoOnly(e.target.checked)} />{t('asm.todoOnly')}
-      </label>
+      <Checkbox checked={todoOnly} onChange={e => setTodoOnly(e.target.checked)} label={t('asm.todoOnly')} />
 
       {shown.length === 0 ? <Notice>{todoOnly ? t('asm.allDone') : t('ses.emptyClass')}</Notice> : (
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">

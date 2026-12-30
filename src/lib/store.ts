@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery as useTanQuery } from '@tanstack/react-query'
-import { useQuery as usePsQuery, useStatus } from '@powersync/react'
+import { useQuery as usePsQuery } from '@powersync/react'
 import { ids } from './supabase'
 import { BOOLEANS, JSONS, OFFLINE, db, safeJson, useHasSynced } from './powersync'
 import { qc } from './queryClient'

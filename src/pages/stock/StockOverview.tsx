@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Search, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
@@ -8,7 +7,7 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, effect, isLow, type Item, type Movement } from '../../lib/stock'
-import { Button, Field, Input, Notice, Select } from '../../components/ui'
+import { ButtonLink, Field, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 /** What each school holds, what is running low, and everything that came in or went out. */
@@ -58,8 +57,8 @@ export function StockOverview() {
           <p className="text-ink-soft">{t('stk.sub')}</p>
         </div>
         {canEdit && <div className="flex gap-2">
-          <Link to="/stock/distribute"><Button>{t('nav.distribute')}</Button></Link>
-          <Link to="/stock/move"><Button variant="quiet">{t('nav.recordMove')}</Button></Link>
+          <ButtonLink to="/stock/distribute">{t('nav.distribute')}</ButtonLink>
+          <ButtonLink to="/stock/move" variant="quiet">{t('nav.recordMove')}</ButtonLink>
         </div>}
       </div>
       {low.length > 0 && (
@@ -96,8 +95,7 @@ export function StockOverview() {
         <h2 id="moves-h" className="text-lg font-semibold">{t('stk.history')}</h2>
         <div className="grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-3">
           <Field label={t('cas.search')}>
-            <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-              <Input type="search" className="pl-9" placeholder={t('stk.searchPlaceholder')} value={q} onChange={e => setQ(e.target.value)} /></div>
+            <SearchInput placeholder={t('stk.searchPlaceholder')} value={q} onChange={e => setQ(e.target.value)} />
           </Field>
           <Field label={t('f.site')}><Lookup label={t('f.site')} value={site} allLabel={t('ind.allSchools')} options={sites.map(s => ({ value: s.id, label: s.name }))} onChange={setSite} /></Field>
           <Field label={t('stk.kind')}><Select value={kind} placeholder={t('stk.anyKind')} options={av.options('movement_type')} onChange={e => setKind(e.target.value)} /></Field>

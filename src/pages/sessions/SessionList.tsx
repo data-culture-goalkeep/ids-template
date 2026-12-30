@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { SquarePen } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../../lib/data'
 import { useLang } from '../../lib/lang'
@@ -75,21 +75,19 @@ export function SessionList() {
             <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr><th className="px-4 py-2 font-medium">{t('f.date')}</th><th className="px-4 py-2 font-medium">{t('f.class')}</th><th className="px-4 py-2 font-medium">{t('f.topic')}</th>
                 <th className="px-4 py-2 font-medium">{t('f.subject')}</th><th className="px-4 py-2 font-medium">{t('ses.attendance')}</th><th className="px-4 py-2 font-medium">{t('f.status')}</th>
-                <th className="px-4 py-2 text-center font-medium">{canEdit ? t('common.edit') : t('common.view')}</th></tr>
+                <th className="w-10"><span className="sr-only">{t('common.view')}</span></th></tr>
             </thead>
             <tbody>
               {rows.map(s => (
-                <tr key={s.id} className="border-b border-line last:border-0">
-                  <td className="whitespace-nowrap px-4 py-2 tabular-nums">{fmtDate(s.date)}</td>
+                <tr key={s.id} className="relative border-b border-line last:border-0 hover:bg-paper">
+                  {/* The date is the row's one link, stretched over the whole row. */}
+                  <td className="whitespace-nowrap px-4 py-2 tabular-nums"><Link to={`/sessions/${s.id}`} aria-label={t('ses.openSession', { cls: className(s.cohort_id), date: fmtDate(s.date) })} className="font-medium text-forest after:absolute after:inset-0">{fmtDate(s.date)}</Link></td>
                   <td className="px-4 py-2">{className(s.cohort_id)}</td>
                   <td className="px-4 py-2">{s.topic ?? '—'}</td>
                   <td className="px-4 py-2">{subjectName(s.subject_id)}</td>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums">{attendanceText(s)}</td>
                   <td className="px-4 py-2"><Badge value={s.status} label={av.label('session_status', s.status)} /></td>
-                  <td className="px-4 py-2 text-center">
-                    <Link to={`/sessions/${s.id}`} aria-label={t('ses.openSession', { cls: className(s.cohort_id), date: fmtDate(s.date) })}
-                      className="inline-flex size-11 items-center justify-center rounded-md text-forest hover:bg-paper"><SquarePen className="size-5" aria-hidden /></Link>
-                  </td>
+                  <td className="pr-3"><ChevronRight aria-hidden className="size-5 text-ink-soft" /></td>
                 </tr>
               ))}
             </tbody>

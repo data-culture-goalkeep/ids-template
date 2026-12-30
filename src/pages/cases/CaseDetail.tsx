@@ -7,7 +7,8 @@ import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
-import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, updateCase, type Case, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
+import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, staffOptions, updateCase, type Case, type StaffUser, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
+import { Lookup } from '../../components/Lookup'
 import { Badge, Button, Field, Input, Notice, Select, Textarea } from '../../components/ui'
 
 const LISTS = ['case_status', 'case_type', 'risk_level', 'contact_status', 'case_resolution']
@@ -27,6 +28,7 @@ export function CaseDetail() {
   const setup = useSetup(client_id)
   const av = useAllowedValues(LISTS, lang)
   const cs = useRows<Case>('case', { id: caseId })
+  const users = useRows<StaffUser>('app_user', { client_id: appUser?.client_id }, { enabled: !!appUser?.client_id })
   const fus = useRows<FollowUp>('follow_up', { case_id: caseId })
   const { access, isLoading } = useModuleAccess()
   const c = cs.data?.[0]
@@ -71,7 +73,8 @@ export function CaseDetail() {
         <p className="mb-3 text-[14px] text-ink-soft">{t('cas.openedOn', { date: fmtDate(c.opened_on) })}{closed && <> · {t('cas.closedOn', { date: fmtDate(c.closed_on) })}</>}</p>
         <p className="whitespace-pre-line">{c.attributes?.summary ?? '—'}</p>
         {closed && <p className="mt-3 rounded-md bg-paper p-3 text-[15px]"><span className="font-medium">{av.label('case_resolution', c.resolution_type)}.</span> {c.closure_reason}</p>}
-        {canEdit && !closed && <RiskStatus key={`${c.status}|${c.risk_level}`} c={c} av={av} onDone={() => done(t('cas.updated'))} onFail={fail} />}
+        {!canEdit || closed ? <p className="mt-3 text-[14px] text-ink-soft">{t('cas.ownedBy', { name: staffOptions(users.data).find(o => o.value === c.owner_user_id)?.label ?? t('cas.noOwner') })}</p>
+          : <RiskStatus key={`${c.status}|${c.risk_level}|${c.owner_user_id}`} c={c} av={av} staff={staffOptions(users.data)} onDone={() => done(t('cas.updated'))} onFail={fail} />}
       </section>
 
       <section className="rounded-lg border border-line bg-white p-4 sm:p-5" aria-labelledby="fu-h">
@@ -95,7 +98,7 @@ export function CaseDetail() {
                     <p className={`text-[15px] ${overdue ? 'font-medium text-alert' : ''}`}>
                       {closed ? t('cas.notNeeded', { date: fmtDate(f.due_on) }) : overdue ? t('cas.dueOverdue', { date: fmtDate(f.due_on), n: daysBetween(f.due_on!, today) }) : t('cas.dueOn', { date: fmtDate(f.due_on) })}
                     </p>
-                    {canEdit && !closed && logging !== f.id && <button type="button" className="min-h-9 text-[14px] text-forest underline" onClick={() => setLogging(f.id)}>{t('cas.logThis')}</button>}
+                    {canEdit && !closed && logging !== f.id && <Button variant="link" onClick={() => setLogging(f.id)}>{t('cas.logThis')}</Button>}
                     {logging === f.id && <div className="mt-2"><FollowUpEditor c={c} plannedId={f.id} av={av} onDone={() => done(t('cas.followUpSaved'))} onCancel={() => setLogging(null)} onFail={fail} /></div>}
                   </>}
                 </li>
@@ -112,16 +115,17 @@ export function CaseDetail() {
   )
 }
 
-function RiskStatus({ c, av, onDone, onFail }: { c: Case; av: ReturnType<typeof useAllowedValues>; onDone: () => void; onFail: (x: unknown) => void }) {
+function RiskStatus({ c, av, staff, onDone, onFail }: { c: Case; av: ReturnType<typeof useAllowedValues>; staff: { value: string; label: string }[]; onDone: () => void; onFail: (x: unknown) => void }) {
   const t = useT()
-  const [v, setV] = useState({ risk_level: c.risk_level ?? '', status: c.status })
-  const changed = v.risk_level !== (c.risk_level ?? '') || v.status !== c.status
+  const [v, setV] = useState({ risk_level: c.risk_level ?? '', status: c.status, owner_user_id: c.owner_user_id ?? '' })
+  const changed = v.risk_level !== (c.risk_level ?? '') || v.status !== c.status || v.owner_user_id !== (c.owner_user_id ?? '')
   return (
-    <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
       <Field label={t('f.risk')}><Select value={v.risk_level} options={av.options('risk_level')} onChange={e => setV({ ...v, risk_level: e.target.value })} /></Field>
       {/* Closing has its own form below, with a reason. */}
       <Field label={t('f.status')}><Select value={v.status} options={av.options('case_status').filter(o => o.value !== 'closed')} onChange={e => setV({ ...v, status: e.target.value })} /></Field>
-      <Button type="button" disabled={!changed} onClick={() => updateCase(c, v).then(onDone, onFail)}>{t('cas.update')}</Button>
+      <Field label={t('f.owner')}><Lookup label={t('f.owner')} value={v.owner_user_id} options={staff} onChange={o => setV({ ...v, owner_user_id: o })} /></Field>
+      <Button type="button" disabled={!changed} onClick={() => updateCase(c, { risk_level: v.risk_level, status: v.status, ...(v.owner_user_id ? { owner_user_id: v.owner_user_id } : {}) }).then(onDone, onFail)}>{t('cas.update')}</Button>
     </div>
   )
 }

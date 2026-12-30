@@ -30,5 +30,7 @@ export function useModuleAccess() {
       return best
     }
   }, [roles.data, rma.data, cfg.data, appUser?.roles])
-  return { isLoading, access }
+  // True once every lookup has answered without an error, so an empty result means "no access" rather than "couldn't check".
+  const settled = !isLoading && !!roles.data && !!rma.data && !!cfg.data && !roles.error && !rma.error && !cfg.error
+  return { isLoading, settled, access }
 }

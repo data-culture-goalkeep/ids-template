@@ -1,0 +1,32 @@
+# Deploys powersync/sync-config.yaml to the PowerSync Cloud instance whenever it changes on main,
+# so nobody has to paste it into the dashboard. Needs one repository secret: POWERSYNC_ADMIN_TOKEN
+# (a PowerSync personal access token). Until that secret exists the job skips itself.
+name: Deploy PowerSync sync config
+
+on:
+  push:
+    branches: [main]
+    paths: ['powersync/sync-config.yaml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PS_ADMIN_TOKEN: ${{ secrets.POWERSYNC_ADMIN_TOKEN }}
+      INSTANCE_ID: 6b33fb45f8086b11aa72d252
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the token is set
+        id: token
+        run: |
+          if [ -z "$PS_ADMIN_TOKEN" ]; then echo "POWERSYNC_ADMIN_TOKEN is not set; skipping deploy."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
+        with: { node-version: 22 }
+      - name: Preview the change
+        if: steps.token.outputs.ok == 'true'
+        run: npx -y powersync@0.10 deploy sync-config --instance-id "$INSTANCE_ID" --dry-run
+      - name: Deploy
+        if: steps.token.outputs.ok == 'true'
+        run: npx -y powersync@0.10 deploy sync-config --instance-id "$INSTANCE_ID"

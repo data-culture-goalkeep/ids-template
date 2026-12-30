@@ -7,8 +7,8 @@ import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
 import { useSetting } from '../../lib/settings'
 import { useModuleAccess } from '../../lib/modules'
-import { openCase, openCaseSchema, type Case, type OpenCaseForm } from '../../lib/cases'
-import { Button, Field, Input, Notice, Section, Select, Textarea } from '../../components/ui'
+import { openCase, openCaseSchema, staffOptions, type Case, type OpenCaseForm, type StaffUser } from '../../lib/cases'
+import { Button, ButtonLink, Field, Input, Notice, Section, Select, Textarea } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 const plusDays = (iso: string, n: number) => { const d = new Date(iso); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
@@ -25,9 +25,10 @@ export function CaseNew() {
   const av = useAllowedValues(['case_type', 'risk_level'], lang)
   const enr = useEnrollments(client_id, year?.id)
   const cases = useRows<Case>('case', { client_id }, { enabled: !!client_id })
+  const users = useRows<StaffUser>('app_user', { client_id }, { enabled: !!client_id })
   const { access, isLoading } = useModuleAccess()
   const firstDays = useSetting<number>('cases.first_follow_up_days', 7)
-  const [form, setForm] = useState<OpenCaseForm>({ person_id: params.get('person') ?? '', case_type: '', risk_level: '', opened_on: todayIso(), summary: '', next_due: plusDays(todayIso(), 7) })
+  const [form, setForm] = useState<OpenCaseForm>({ person_id: params.get('person') ?? '', case_type: '', risk_level: '', opened_on: todayIso(), summary: '', owner_user_id: appUser?.id ?? '', next_due: plusDays(todayIso(), 7) })
   // The setting arrives after the first render: apply it unless someone has already changed the date.
   const [touchedDue, setTouchedDue] = useState(false)
   useEffect(() => { if (!touchedDue) setForm(f => ({ ...f, next_due: firstDays ? plusDays(f.opened_on, firstDays) : '' })) }, [firstDays, touchedDue])
@@ -86,6 +87,9 @@ export function CaseNew() {
           <Field label={t('f.openedOn')} required error={e('opened_on')}>
             <Input type="date" aria-invalid={!!e('opened_on')} max={todayIso()} value={form.opened_on} onChange={ev => set('opened_on')(ev.target.value)} />
           </Field>
+          <Field label={t('f.owner')} required hint={t('cas.ownerHint')} error={e('owner_user_id')}>
+            <Lookup label={t('f.owner')} invalid={!!e('owner_user_id')} value={form.owner_user_id} options={staffOptions(users.data)} onChange={set('owner_user_id')} />
+          </Field>
           <Field label={t('f.firstFollowUp')} hint={t('cas.firstFollowUpHint')} error={e('next_due')}>
             <Input type="date" aria-invalid={!!e('next_due')} min={form.opened_on} value={form.next_due} onChange={ev => { setTouchedDue(true); set('next_due')(ev.target.value) }} />
           </Field>
@@ -99,7 +103,7 @@ export function CaseNew() {
       {saveError && <Notice kind="error">{t('cas.saveError', { msg: saveError })}</Notice>}
       <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <Button type="submit" disabled={busy}>{busy ? t('common.saving') : t('nav.openCase')}</Button>
-        <Link to="/cases"><Button type="button" variant="quiet">{t('common.cancel')}</Button></Link>
+        <ButtonLink to="/cases" variant="quiet">{t('common.cancel')}</ButtonLink>
       </div>
     </form>
   )

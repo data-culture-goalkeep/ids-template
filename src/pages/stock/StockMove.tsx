@@ -7,7 +7,7 @@ import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, moveProblems, saveMove, type Item, type MoveForm, type MoveKind, type Movement } from '../../lib/stock'
-import { Button, Field, Input, Notice, Section, Select } from '../../components/ui'
+import { Button, ButtonLink, Field, Input, Notice, Section, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 /** The kinds of movement recorded here; handing items to students has its own screen. */
@@ -86,7 +86,7 @@ export function StockMove() {
       </fieldset>
       <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <Button type="button" disabled={busy} onClick={save}>{busy ? t('common.saving') : t('stk.saveMove')}</Button>
-        <Link to="/stock"><Button type="button" variant="quiet">{t('common.cancel')}</Button></Link>
+        <ButtonLink to="/stock" variant="quiet">{t('common.cancel')}</ButtonLink>
       </div>
     </div>
   )

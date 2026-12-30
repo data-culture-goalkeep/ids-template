@@ -5,7 +5,7 @@ import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { saveRows, useRows, uuid, type Change, type Where } from '../../lib/store'
 import { qc } from '../../lib/queryClient'
-import { Badge, Button, Field, Input, Notice, Select, Textarea } from '../../components/ui'
+import { Badge, Button, Checkbox, Field, Input, Notice, Select, Textarea } from '../../components/ui'
 import { Lookup, type LookupOption } from '../../components/Lookup'
 
 /**
@@ -145,7 +145,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
     const err = errors[id]?.[f.key], invalid = !!err
     const off = !canEdit || busy || (saved && !!f.fixedOnceSaved)
     const input = f.type === 'bool'
-      ? <label className="inline-flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" className="size-5 accent-forest" disabled={off} checked={d[f.key] === '1'} onChange={e => set(e.target.checked ? '1' : '')} />{f.label}</label>
+      ? <Checkbox disabled={off} checked={d[f.key] === '1'} onChange={e => set(e.target.checked ? '1' : '')} label={f.label} />
       : f.type === 'list' ? <Select aria-invalid={invalid} disabled={off} value={d[f.key]} placeholder={t('common.choose')} options={av.options(f.list!)} onChange={e => set(e.target.value)} />
       : f.type === 'ref' ? <Lookup label={f.label} invalid={invalid} disabled={off} value={d[f.key]} options={f.options ?? []} allLabel={f.required ? undefined : t('adm.none')} onChange={set} />
       : f.type === 'textarea' ? <Textarea aria-invalid={invalid} disabled={off} value={d[f.key]} onChange={e => set(e.target.value)} />
@@ -177,7 +177,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
           <li key={a.key} className="rounded-lg border border-forest/40 bg-white p-4">
             <div className="mb-2 flex items-center gap-2">
               <Badge value="open" label={t('adm.new')} />
-              <button type="button" className="ml-auto min-h-9 text-[14px] text-alert underline" onClick={() => setAdded(x => x.filter(y => y.key !== a.key))}>{t('adm.discard')}</button>
+              <Button variant="link" className="text-alert! hover:text-alert! ml-auto" onClick={() => setAdded(x => x.filter(y => y.key !== a.key))}>{t('adm.discard')}</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {fields.map(f => control(a.key, f, a.d, v => setAdded(x => x.map(y => y.key === a.key ? { ...y, d: { ...y.d, [f.key]: v } } : y)), false))}

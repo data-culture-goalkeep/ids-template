@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery, useStatus } from '@powersync/react'
+import { useQuery } from '@powersync/react'
 import { db, useHasSynced } from './powersync'
 import { mergeAllowed } from './allowed'
 import type { Cohort, EnrollmentRow, Lang, Option, Period, Site } from './data'

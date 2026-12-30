@@ -7,7 +7,7 @@ import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { TXN_KINDS, inr, saveTxn, totals, txnProblems, type BudgetLine, type Grant, type Org, type Txn, type TxnForm } from '../../lib/grants'
-import { Button, Field, Input, Notice, Section, Select, Textarea } from '../../components/ui'
+import { Button, ButtonLink, Field, Input, Notice, Section, Select, Textarea } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 export function RecordTxn() {
@@ -90,7 +90,7 @@ export function RecordTxn() {
       </fieldset>
       <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <Button type="button" disabled={busy} onClick={save}>{busy ? t('common.saving') : t('grt.submit')}</Button>
-        <Link to="/grants"><Button type="button" variant="quiet">{t('common.cancel')}</Button></Link>
+        <ButtonLink to="/grants" variant="quiet">{t('common.cancel')}</ButtonLink>
       </div>
     </div>
   )

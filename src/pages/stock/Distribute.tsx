@@ -6,7 +6,7 @@ import { useT } from '../../lib/i18n'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { balances, distribute, type Item, type Movement } from '../../lib/stock'
-import { Button, Field, Input, Notice } from '../../components/ui'
+import { Button, ButtonLink, Checkbox, Field, Input, Notice } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 /**
@@ -92,7 +92,7 @@ export function Distribute() {
                 return (
                   <li key={r.id} className="flex items-center gap-3 py-2">
                     <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-                      <input type="checkbox" className="size-5 shrink-0 accent-forest" checked={(given[r.id] ?? 0) > 0} onChange={e => setGiven(g => ({ ...g, [r.id]: e.target.checked ? Math.max(1, g[r.id] || 1) : 0 }))} />
+                      <Checkbox checked={(given[r.id] ?? 0) > 0} onChange={e => setGiven(g => ({ ...g, [r.id]: e.target.checked ? Math.max(1, g[r.id] || 1) : 0 }))} />
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{r.name}</span>
                         <span className="block text-[13px] text-ink-soft">{r.ext ?? t('person.noId')}{prev && <> · <span className="text-[#7a5200]">{t('stk.alreadyGot', { n: prev.reduce((a, x) => a + x.quantity, 0), date: fmtDate(prev[0].moved_on) })}</span></>}</span>
@@ -110,7 +110,7 @@ export function Distribute() {
       {err && <p role="alert" className="text-[14px] text-alert">{t(err, { n: have ?? 0 })}</p>}
       <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <Button type="button" disabled={busy} onClick={save}>{busy ? t('common.saving') : t('stk.saveDist', { n: total })}</Button>
-        <Link to="/stock"><Button type="button" variant="quiet">{t('common.cancel')}</Button></Link>
+        <ButtonLink to="/stock" variant="quiet">{t('common.cancel')}</ButtonLink>
       </div>
     </div>
   )

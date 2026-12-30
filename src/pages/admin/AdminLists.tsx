@@ -5,7 +5,7 @@ import { useT } from '../../lib/i18n'
 import { saveRows, useRows, uuid, type Change } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { qc } from '../../lib/queryClient'
-import { Badge, Button, Field, Input, Notice } from '../../components/ui'
+import { Badge, Button, Checkbox, Field, Input, Notice } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 type Row = { id: string; client_id: string | null; list_name: string; value: string; label_en: string; label_hi: string | null; label_ta: string | null; label_as: string | null
@@ -130,12 +130,8 @@ function ListEditor({ list, rows, clientId, onMessage: setMsg, canEdit }: { list
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         <Field label={t('adm.order')}><Input inputMode="numeric" className="w-24" value={d.sort_order} onChange={e => set1('sort_order', e.target.value.replace(/\D/g, ''))} /></Field>
-        <label className="inline-flex min-h-11 items-center gap-2 text-[15px]">
-          <input type="checkbox" className="size-5 accent-forest" checked={d.is_active} onChange={e => set1('is_active', e.target.checked)} />{t('adm.shown')}
-        </label>
-        <label className="inline-flex min-h-11 items-center gap-2 text-[15px]">
-          <input type="checkbox" className="size-5 accent-forest" checked={d.reviewed} onChange={e => set1('reviewed', e.target.checked)} />{t('adm.reviewed')}
-        </label>
+        <Checkbox checked={d.is_active} onChange={e => set1('is_active', e.target.checked)} label={t('adm.shown')} />
+        <Checkbox checked={d.reviewed} onChange={e => set1('reviewed', e.target.checked)} label={t('adm.reviewed')} />
       </div>
     </li>
   )
@@ -154,7 +150,7 @@ function ListEditor({ list, rows, clientId, onMessage: setMsg, canEdit }: { list
           {added.map(a => editor(a.key, a, (k, v) => setNew(a.key, k, v), <>
             <Badge value="open" label={t('adm.new')} />
             <span className="text-[13px] text-ink-soft">{a.value ? t('adm.code', { code: a.value }) : t('adm.codeFromEnglish')}</span>
-            <button type="button" className="ml-auto min-h-9 text-[14px] text-alert underline" onClick={() => setAdded(x => x.filter(y => y.key !== a.key))}>{t('adm.discard')}</button>
+            <Button variant="link" className="text-alert! hover:text-alert! ml-auto" onClick={() => setAdded(x => x.filter(y => y.key !== a.key))}>{t('adm.discard')}</Button>
           </>))}
         </ul>
       </fieldset>

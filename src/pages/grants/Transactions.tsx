@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues } from '../../lib/data'
 import { useLang } from '../../lib/lang'
@@ -8,7 +7,7 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { TXN_KINDS, inr, reviewTxn, type BudgetLine, type Grant, type Org, type Txn } from '../../lib/grants'
-import { Badge, Button, Field, Input, Notice, Select } from '../../components/ui'
+import { Badge, Button, ButtonLink, Field, Input, Notice, SearchInput, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 /** Every transaction, searchable, with review: someone other than the person who entered it approves it or sends it back. */
@@ -53,13 +52,12 @@ export function Transactions() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto"><h1 className="text-2xl font-bold">{t('nav.transactions')}</h1><p className="text-ink-soft">{t('grt.txnSub')}</p></div>
-        {canEdit && <Link to="/grants/new"><Button>{t('nav.recordTxn')}</Button></Link>}
+        {canEdit && <ButtonLink to="/grants/new">{t('nav.recordTxn')}</ButtonLink>}
       </div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       <div className="grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={t('cas.search')}>
-          <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-            <Input type="search" className="pl-9" placeholder={t('grt.searchPlaceholder')} value={q} onChange={e => setQ(e.target.value)} /></div>
+          <SearchInput placeholder={t('grt.searchPlaceholder')} value={q} onChange={e => setQ(e.target.value)} />
         </Field>
         <Field label={t('grt.grant')}><Lookup label={t('grt.grant')} value={grant} allLabel={t('grt.allGrants')} options={(grants.data ?? []).map(g => ({ value: g.id, label: g.name }))} onChange={setGrant} /></Field>
         <Field label={t('grt.kind')}><Select value={kind} placeholder={t('stk.anyKind')} options={TXN_KINDS.map(k => ({ value: k, label: t(`grt.kind.${k}`) }))} onChange={e => setKind(e.target.value)} /></Field>
@@ -100,7 +98,7 @@ export function Transactions() {
                     <td className={`whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums ${sign(x) < 0 ? '' : 'text-forest'}`}>{sign(x) < 0 ? '−' : '+'}{inr(x.amount)}</td>
                     <td className="px-4 py-2">
                       <Badge value={x.status ?? 'draft'} label={t(`grt.status.${x.status ?? 'draft'}`)} />
-                      {canEdit && x.status === 'submitted' && !mine && reviewing !== x.id && <button type="button" className="mt-1 block min-h-9 text-[14px] text-forest underline" onClick={() => { setReviewing(x.id); setNote(''); setMsg(null) }}>{t('grt.review')}</button>}
+                      {canEdit && x.status === 'submitted' && !mine && reviewing !== x.id && <Button variant="link" className="mt-1" onClick={() => { setReviewing(x.id); setNote(''); setMsg(null) }}>{t('grt.review')}</Button>}
                       {x.status === 'submitted' && mine && <span className="mt-1 block text-[12px] text-ink-soft">{t('grt.waiting')}</span>}
                     </td>
                   </tr>

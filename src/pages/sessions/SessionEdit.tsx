@@ -8,7 +8,7 @@ import { todayIso, useRows } from '../../lib/store'
 import { useSetting } from '../../lib/settings'
 import { useModuleAccess } from '../../lib/modules'
 import { COUNTS_AS_THERE, saveSession, sessionSchema, type Attendance, type Session, type SessionForm } from '../../lib/sessions'
-import { Button, Field, Input, Notice, Section, Segmented, Select } from '../../components/ui'
+import { Button, ButtonLink, Field, Input, MARK_TONES, Notice, Section, Segmented, Select } from '../../components/ui'
 import { Lookup } from '../../components/Lookup'
 
 const LISTS = ['session_status', 'session_mode', 'attendance_status']
@@ -170,7 +170,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
                       <p className="truncate font-medium">{r.name}</p>
                       <p className="text-[13px] text-ink-soft">{r.ext ?? t('person.noId')}</p>
                     </div>
-                    <Segmented name={`m-${r.id}`} label={t('ses.markFor', { name: r.name })} options={markOptions} value={marks[r.id] ?? null}
+                    <Segmented name={`m-${r.id}`} label={t('ses.markFor', { name: r.name })} options={markOptions} tones={MARK_TONES} value={marks[r.id] ?? null}
                       onChange={v => setMarks(m => ({ ...m, [r.id]: v }))} disabled={readOnly} />
                   </li>
                 ))}
@@ -184,7 +184,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
       {!readOnly && (
         <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
           <Button type="submit" disabled={busy}>{busy ? t('common.saving') : t('ses.save')}</Button>
-          <Link to="/sessions"><Button type="button" variant="quiet">{t('common.cancel')}</Button></Link>
+          <ButtonLink to="/sessions" variant="quiet">{t('common.cancel')}</ButtonLink>
         </div>
       )}
     </form>

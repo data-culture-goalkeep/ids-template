@@ -6,12 +6,12 @@ import {
   functionalUpdate, rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable,
   type ColumnFiltersState, type SortingState,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, SquarePen, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { fmtDate, useAllowedValues, useEnrollments, useSetup } from '../lib/data'
 import { useLang } from '../lib/lang'
 import { useT } from '../lib/i18n'
-import { Input, Notice, Select, StatusBadge } from '../components/ui'
+import { Badge, Input, Notice, SearchInput, Select } from '../components/ui'
 
 /** One flat row per enrollment, so every column sorts and filters on a plain value. */
 type Row = { id: string; personId: string; name: string; externalId: string; gender: string; siteId: string; school: string; grade: string; enrolledOn: string; status: string }
@@ -96,7 +96,7 @@ export function Participants() {
 
       {/* Phones: filters above the cards. Laptops: sort and filter from the column headers. */}
       <div className="grid gap-2 rounded-lg border border-line bg-white p-3 sm:hidden">
-        <Input type="search" aria-label={t('list.search')} placeholder={t('list.search')} value={filterOf('name')} onChange={e => setFilter('name', e.target.value)} />
+        <SearchInput aria-label={t('list.search')} placeholder={t('list.search')} value={filterOf('name')} onChange={e => setFilter('name', e.target.value)} />
         <Lookup label={t('f.site')} allLabel={t('list.allSchools')} options={schools} value={filterOf('siteId')} onChange={v => setFilter('siteId', v)} />
         <div className="grid grid-cols-2 gap-2">
           <Select aria-label={t('col.grade')} placeholder={t('list.allGrades')} options={grades.map(g => ({ value: g, label: t('common.grade', { g }) }))} value={filterOf('grade')} onChange={e => setFilter('grade', e.target.value)} />
@@ -121,7 +121,7 @@ export function Participants() {
             <Link to={`/participant/${r.personId}`} className="block rounded-lg border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-semibold">{r.name || t('common.unnamed')}</span>
-                <span className="flex items-center gap-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /><SquarePen aria-hidden className="size-[18px] text-forest" /></span>
+                <span className="flex items-center gap-2"><Badge value={r.status} label={av.label('enrollment_status', r.status)} /><ChevronRight aria-hidden className="size-5 text-ink-soft" /></span>
               </div>
               <p className="mt-1 text-[13px] text-ink-soft">{r.externalId || t('list.noId')} · {t('common.grade', { g: r.grade })} · {r.school}</p>
             </Link>
@@ -145,7 +145,7 @@ export function Participants() {
                   </th>
                 )
               })}
-              <th scope="col" className="px-2 pt-2 text-center align-bottom font-medium"><span className="inline-flex min-h-9 items-center">{t('common.edit')}</span></th>
+              <th scope="col" className="w-10"><span className="sr-only">{t('common.view')}</span></th>
             </tr>
             <tr>
               {table.getHeaderGroups()[0].headers.map(h => <th key={h.id} className="px-2 pb-2 pt-1 font-normal">{filterControl(h.id)}</th>)}
@@ -154,18 +154,16 @@ export function Participants() {
           </thead>
           <tbody>
             {list.slice(0, 500).map(r => (
-              <tr key={r.id} className="border-b border-line last:border-0 hover:bg-paper">
-                <td className="px-3 py-2"><Link to={`/participant/${r.personId}`} className="font-medium text-forest underline-offset-2 hover:underline">{r.name || t('common.unnamed')}</Link></td>
+              <tr key={r.id} className="relative border-b border-line last:border-0 hover:bg-paper">
+                {/* The name is the row's one link; it stretches over the whole row, so anywhere on the row opens the person. */}
+                <td className="px-3 py-2"><Link to={`/participant/${r.personId}`} className="font-medium text-forest underline-offset-2 after:absolute after:inset-0 hover:underline">{r.name || t('common.unnamed')}</Link></td>
                 <td className="px-3 py-2 tabular-nums text-ink-soft">{r.externalId || '—'}</td>
                 <td className="px-3 py-2">{av.label('gender', r.gender)}</td>
                 <td className="whitespace-nowrap px-3 py-2">{r.school || '—'}</td>
                 <td className="px-3 py-2 tabular-nums">{r.grade}</td>
                 <td className="whitespace-nowrap px-3 py-2 tabular-nums">{fmtDate(r.enrolledOn || null)}</td>
-                <td className="whitespace-nowrap px-3 py-2"><StatusBadge value={r.status} label={av.label('enrollment_status', r.status)} /></td>
-                <td className="px-1 py-1 text-center">
-                  <Link to={`/participant/${r.personId}`} aria-label={t('common.editPerson', { name: r.name || t('common.unnamed') })} title={t('common.edit')}
-                    className="inline-flex size-10 items-center justify-center rounded-md text-forest hover:bg-forest/10"><SquarePen aria-hidden className="size-[18px]" /></Link>
-                </td>
+                <td className="whitespace-nowrap px-3 py-2"><Badge value={r.status} label={av.label('enrollment_status', r.status)} /></td>
+                <td className="pr-3"><ChevronRight aria-hidden className="size-5 text-ink-soft" /></td>
               </tr>
             ))}
           </tbody>

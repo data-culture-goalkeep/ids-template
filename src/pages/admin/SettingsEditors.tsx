@@ -5,7 +5,7 @@ import { useLang } from '../../lib/lang'
 import { useT } from '../../lib/i18n'
 import { saveRows, useRows, uuid, type Change } from '../../lib/store'
 import { qc } from '../../lib/queryClient'
-import { Button, Field, Input, Notice, Select } from '../../components/ui'
+import { Button, Checkbox, Field, Input, Notice, Select } from '../../components/ui'
 
 type ConfigRow = { id: string; setting_key: string; setting_value: unknown }
 
@@ -69,7 +69,7 @@ function SettingForm({ settingKey, title, intro, kind, list, min, max, unit, fal
           <div className="grid gap-1 sm:grid-cols-2">
             {av.options(list!).filter(o => !exclude?.includes(o.value)).map(o => (
               <label key={o.value} className="inline-flex min-h-11 items-center gap-2 text-[15px]">
-                <input type="checkbox" className="size-5 accent-forest" disabled={lock?.includes(o.value)} checked={checks.includes(o.value)}
+                <Checkbox disabled={lock?.includes(o.value)} checked={checks.includes(o.value)}
                   onChange={e => setChecks(c => e.target.checked ? [...c, o.value] : c.filter(x => x !== o.value))} />{o.label}
               </label>
             ))}
@@ -92,6 +92,9 @@ type Role = { id: string; name: string }
 type Rma = { id: string; role_id: string; module: string; access: string; can_see_personal_data: boolean | null }
 
 /** Who can open which module: one row per role, one dropdown per module, plus whether the role sees personal details. */
+/** Role names are stored like field_staff; show them as "Field staff". */
+const roleLabel = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, ' ')
+
 export function AccessGrid({ canEdit }: { canEdit: boolean }) {
   const { appUser } = useSession()
   const client_id = appUser!.client_id
@@ -101,7 +104,8 @@ export function AccessGrid({ canEdit }: { canEdit: boolean }) {
   const rma = useRows<Rma>('role_module_access', { client_id })
   const av = useAllowedValues(['module', 'access_level'], lang)
   if (roles.isLoading || rma.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
-  return <AccessForm key={(rma.data ?? []).map(r => r.id + r.access + r.can_see_personal_data).join()} roles={roles.data ?? []} rma={rma.data ?? []} av={av} canEdit={canEdit} client_id={client_id} />
+  // Funder viewers don't use the modules; they'll get the funder reports page once it's built.
+  return <AccessForm key={(rma.data ?? []).map(r => r.id + r.access + r.can_see_personal_data).join()} roles={(roles.data ?? []).filter(r => r.name !== 'funder_viewer')} rma={rma.data ?? []} av={av} canEdit={canEdit} client_id={client_id} />
 }
 
 function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma: Rma[]; av: ReturnType<typeof useAllowedValues>; canEdit: boolean; client_id: string }) {
@@ -140,7 +144,7 @@ function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma
         <table className="w-full min-w-[44rem] text-left text-[15px]">
           <thead className="border-b border-line bg-paper text-[14px] text-ink-soft">
             <tr><th scope="col" className="px-3 py-2 font-medium">{t('adm.module')}</th>
-              {roles.map(r => <th key={r.id} scope="col" className="px-3 py-2 font-medium">{r.name.replace(/_/g, ' ')}</th>)}</tr>
+              {roles.map(r => <th key={r.id} scope="col" className="px-3 py-2 font-medium">{roleLabel(r.name)}</th>)}</tr>
           </thead>
           <tbody>
             {modules.map(m => (
@@ -148,7 +152,7 @@ function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma
                 <th scope="row" className="px-3 py-2 font-normal">{m.label}</th>
                 {roles.map(r => (
                   <td key={r.id} className="px-2 py-1.5">
-                    <Select density="sm" aria-label={`${m.label}, ${r.name}`} disabled={!canEdit || locked(r, m.value)} value={grid[`${r.id}|${m.value}`]}
+                    <Select density="sm" aria-label={`${m.label}, ${roleLabel(r.name)}`} disabled={!canEdit || locked(r, m.value)} value={grid[`${r.id}|${m.value}`]}
                       options={av.options('access_level')} onChange={e => setGrid(g => ({ ...g, [`${r.id}|${m.value}`]: e.target.value }))} />
                   </td>
                 ))}
@@ -158,13 +162,14 @@ function AccessForm({ roles, rma, av, canEdit, client_id }: { roles: Role[]; rma
               <th scope="row" className="px-3 py-2 font-medium">{t('adm.personalData')}</th>
               {roles.map(r => (
                 <td key={r.id} className="px-3 py-2">
-                  <input type="checkbox" className="size-5 accent-forest" aria-label={`${t('adm.personalData')}, ${r.name}`} disabled={!canEdit} checked={pd[r.id]} onChange={e => setPd(p => ({ ...p, [r.id]: e.target.checked }))} />
+                  <Checkbox aria-label={`${t('adm.personalData')}, ${roleLabel(r.name)}`} disabled={!canEdit} checked={pd[r.id]} onChange={e => setPd(p => ({ ...p, [r.id]: e.target.checked }))} />
                 </td>
               ))}
             </tr>
           </tbody>
         </table>
       </div>
+      <p className="text-[14px] text-ink-soft">{t('adm.funderNote')}</p>
       {canEdit && <Button type="button" disabled={!dirty} onClick={save}>{t('adm.saveList')}</Button>}
     </section>
   )

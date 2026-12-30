@@ -71,3 +71,5 @@ streams:
       - SELECT * FROM ids."case" WHERE client_id IN staff_clients
       - SELECT * FROM ids.follow_up WHERE client_id IN staff_clients
       - SELECT * FROM ids.stock_movement WHERE client_id IN staff_clients
+      # colleagues' names, for choosing a case owner
+      - SELECT * FROM ids.app_user WHERE client_id IN staff_clients
