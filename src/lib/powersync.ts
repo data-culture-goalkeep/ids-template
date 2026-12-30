@@ -49,6 +49,10 @@ export const AppSchema = new Schema({
   indicator: new Table({ client_id: t, code: t, name: t, definition: t, unit: t, direction: t, frequency: t, disaggregations: t, data_source: t, outcome_id: t, program_id: t, assessment_tool_id: t, version: i, status: t, ...std }),
   indicator_value: new Table({ client_id: t, indicator_id: t, time_period_id: t, measured_on: t, collected_on: t, program_id: t, site_id: t, cohort_id: t, geographic_unit_id: t, value: r, source: t, status: t, note: t, ...std }, { indexes: { period: ['time_period_id'] } }),
   target: new Table({ client_id: t, indicator_id: t, program_id: t, geographic_unit_id: t, site_id: t, time_period_id: t, applies_to_all: i, period_start: t, period_end: t, target_type: t, target_value: r, ...std }),
+  // Staff & assignments, Jobs & placements (Dec 2026)
+  assignment: new Table({ client_id: t, person_id: t, assignment_role: t, program_id: t, cohort_id: t, site_id: t, subject_id: t, time_period_id: t, start_date: t, end_date: t, ...std }, { indexes: { person: ['person_id'] } }),
+  job_opening: new Table({ client_id: t, employer_organisation_id: t, title: t, job_role: t, program_id: t, geographic_unit_id: t, employment_type: t, openings_count: i, monthly_pay_min: r, monthly_pay_max: r, requirements: t, opened_on: t, closes_on: t, status: t, ...std }),
+  placement: new Table({ client_id: t, person_id: t, job_opening_id: t, employer_organisation_id: t, enrollment_id: t, stage: t, applied_on: t, offered_on: t, joined_on: t, left_on: t, exit_reason: t, job_role: t, monthly_pay: r, ...std }, { indexes: { job: ['job_opening_id'] } }),
   // Stock & distribution, Grants & spending (Dec 2026)
   organisation: new Table({ client_id: t, name: t, org_type: t, roles: t, owner_person_id: t, sector: t, geographic_unit_id: t, status: t, ...std }),
   inventory_item: new Table({ client_id: t, name: t, item_type: t, category: t, organisation_id: t, unit: t, unit_price: r, ...std }),

@@ -54,6 +54,8 @@ streams:
       - SELECT * FROM ids.grant_award WHERE client_id IN my_clients
       - SELECT * FROM ids.grant_budget_line WHERE client_id IN my_clients
       - SELECT * FROM ids.finance_transaction WHERE client_id IN my_clients
+      - SELECT * FROM ids.assignment WHERE client_id IN my_clients
+      - SELECT * FROM ids.job_opening WHERE client_id IN my_clients
 
   client_people:
     auto_subscribe: true
@@ -73,3 +75,6 @@ streams:
       - SELECT * FROM ids.stock_movement WHERE client_id IN staff_clients
       # colleagues' names, for choosing a case owner
       - SELECT * FROM ids.app_user WHERE client_id IN staff_clients
+      # everyone's role, for Admin › Users and roles
+      - SELECT * FROM ids.user_role WHERE client_id IN staff_clients
+      - SELECT * FROM ids.placement WHERE client_id IN staff_clients

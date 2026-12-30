@@ -32,8 +32,8 @@ export function useModules(): Mod[] {
       tabs: [{ to: '/assessments', label: t('nav.rounds'), match: /^\/assessments/ }] },
     ...MORE_MODULES(t),
     { key: 'admin', path: '/admin', icon: Settings, title: t('mod.admin'), group: 'admin',
-      tabs: [{ to: '/admin/access', label: t('adm.modulesAccess'), match: /^\/admin\/?$/ }, { to: '/admin/lists', label: t('adm.lists') },
-        { to: '/admin/schools', label: t('adm.moduleSettings'), match: /^\/admin\/(?!access|lists)[\w-]+/ }] },
+      tabs: [{ to: '/admin/access', label: t('adm.modulesAccess'), match: /^\/admin\/?$/ }, { to: '/admin/lists', label: t('adm.lists') }, { to: '/admin/users', label: t('adm.users') },
+        { to: '/admin/schools', label: t('adm.moduleSettings'), match: /^\/admin\/(?!access|lists|users)[\w-]+/ }] },
   ]
 }
 

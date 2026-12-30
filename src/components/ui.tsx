@@ -138,6 +138,8 @@ const toneMore: Record<string, string> = {
   proficient: 'bg-[#dcefe6] text-forest-dark', developing: 'bg-marigold-soft text-[#7a5200]', beginner: 'bg-alert-soft text-alert',
   completed: 'bg-[#dcefe6] text-forest-dark', in_progress: 'bg-marigold-soft text-[#7a5200]',
   risk_high: 'bg-alert-soft text-alert', risk_medium: 'bg-marigold-soft text-[#7a5200]', risk_low: 'bg-[#eceeed] text-ink-soft',
+  applied: 'bg-[#e4e8f5] text-[#2b3a67]', shortlisted: 'bg-[#e4e8f5] text-[#2b3a67]', interviewed: 'bg-marigold-soft text-[#7a5200]', offered: 'bg-marigold-soft text-[#7a5200]',
+  joined: 'bg-[#dcefe6] text-forest-dark', left: 'bg-[#eceeed] text-ink-soft', withdrawn: 'bg-[#eceeed] text-ink-soft', filled: 'bg-[#e4e8f5] text-[#2b3a67]', suspended: 'bg-alert-soft text-alert',
   escalated: 'bg-alert-soft text-alert', draft: 'bg-[#eceeed] text-ink-soft', submitted: 'bg-[#e4e8f5] text-[#2b3a67]', verified: 'bg-[#dcefe6] text-forest-dark', rejected: 'bg-alert-soft text-alert',
 }
 export function Badge({ value, label }: { value: string; label: string }) {

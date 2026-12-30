@@ -12,6 +12,7 @@ import { AccessGrid, SettingEditor } from './SettingsEditors'
 import { AdminRounds } from './AdminRounds'
 import { AdminLists } from './AdminLists'
 import { useMoreAdmin } from './more'
+import { UsersAdmin } from './UsersAdmin'
 import { useModules } from '../Layout'
 
 export type Section = { id: string; group: string; label: string; render: (canEdit: boolean) => ReactNode }
@@ -92,6 +93,7 @@ function useSections(): Section[] {
       <AccessGrid canEdit={e} />
     </> },
     { id: 'lists', group: G.general, label: t('adm.lists'), render: () => <AdminLists /> },
+    { id: 'users', group: G.general, label: t('adm.users'), render: e => <UsersAdmin canEdit={e} /> },
 
     { id: 'schools', group: G.core, label: t('adm.schools'), render: e => <ConfigEditor table="site" canEdit={e} title={t('adm.schools')} intro={t('adm.schoolsSub')} addLabel={t('adm.addSchool')}
       rowTitle={r => r.name} unique="name" defaults={{ status: 'active', site_type: 'school' }} fields={[

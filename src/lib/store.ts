@@ -59,7 +59,7 @@ export async function saveRows(changes: Change[]) {
   if (OFFLINE && db) {
     await db.writeTransaction(async tx => {
       for (const { table, op, row } of changes) {
-        const r = toLocal(row)
+        const r = toLocal(table === 'person_pii' && op === 'insert' ? { ...row, person_id: row.id } : row)
         const cols = Object.keys(r).filter(c => c !== 'id')
         if (op === 'insert') await tx.execute(`INSERT INTO "${table}" (id, ${cols.join(', ')}) VALUES (?, ${cols.map(() => '?').join(', ')})`, [row.id, ...cols.map(c => r[c])])
         else if (cols.length) await tx.execute(`UPDATE "${table}" SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map(c => r[c]), row.id])
@@ -72,11 +72,13 @@ export async function saveRows(changes: Change[]) {
     if (op === 'insert') {
       const batch: Record<string, unknown>[] = []
       while (i < changes.length && changes[i].op === 'insert' && changes[i].table === table) batch.push(changes[i++].row)
-      const { error } = await ids().from(table).upsert(batch, { onConflict: 'id' })
+      // person_pii is keyed by person_id in Postgres (on the device it also has id = person_id).
+      const keyed = table === 'person_pii' ? batch.map(({ id, ...r }) => ({ ...r, person_id: id })) : batch
+      const { error } = await ids().from(table).upsert(keyed, { onConflict: table === 'person_pii' ? 'person_id' : 'id' })
       if (error) throw new Error(error.message)
     } else {
       const { id, ...rest } = changes[i++].row
-      const { error } = await ids().from(table).update(rest).eq('id', id)
+      const { error } = await ids().from(table).update(rest).eq(table === 'person_pii' ? 'person_id' : 'id', id)
       if (error) throw new Error(error.message)
     }
   }

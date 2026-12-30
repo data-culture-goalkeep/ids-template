@@ -42,10 +42,10 @@ const fromText = (f: FieldSpec, s: string): unknown => {
  * Edits the rows of one setup table for this client. Rows are changed in place and saved together; new rows can be added;
  * nothing is deleted (use the row's status, or "Shown", to retire it), because saved records may point at it.
  */
-export function ConfigEditor({ table, where, fields, title, intro, rowTitle, sort, defaults, addLabel, canEdit, unique, extra, transform }: {
-  table: string; where?: Where; fields: FieldSpec[]; title: string; intro?: string; rowTitle: (r: Row) => string; sort?: (a: Row, b: Row) => number
+export function ConfigEditor({ table, where, keep, fields, title, intro, rowTitle, sort, defaults, addLabel, canEdit, unique, extra, transform }: {
+  table: string; where?: Where; /** which rows of the table this editor shows, beyond `where` (say, organizations that are employers) */ keep?: (r: Row) => boolean; fields: FieldSpec[]; title: string; intro?: string; rowTitle: (r: Row) => string; sort?: (a: Row, b: Row) => number
   defaults?: Record<string, unknown>; addLabel: string; canEdit: boolean; unique?: string; extra?: ReactNode
-  /** fills in values worked out from the fields before saving */ transform?: (row: Record<string, unknown>) => Record<string, unknown>
+  /** fills in values worked out from the fields before saving */ transform?: (row: Record<string, unknown>, base: Row | null) => Record<string, unknown>
 }) {
   const { appUser } = useSession()
   const client_id = appUser!.client_id
@@ -55,7 +55,7 @@ export function ConfigEditor({ table, where, fields, title, intro, rowTitle, sor
   const rows = useRows<Row>(table, filter)
   const av = useAllowedValues([...new Set(fields.filter(f => f.list).map(f => f.list!))], lang)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
-  const sorted = useMemo(() => [...(rows.data ?? [])].sort(sort ?? ((a, b) => String(rowTitle(a)).localeCompare(String(rowTitle(b))))), [rows.data, sort, rowTitle])
+  const sorted = useMemo(() => [...(rows.data ?? [])].filter(r => !keep || keep(r)).sort(sort ?? ((a, b) => String(rowTitle(a)).localeCompare(String(rowTitle(b))))), [rows.data, sort, rowTitle, keep])
 
   if (rows.isLoading || av.isLoading) return <p>{t('common.loading')}</p>
   if (rows.error) return <Notice kind="error">{t('adm.saveError', { msg: rows.error.message })}</Notice>
@@ -77,7 +77,7 @@ export function ConfigEditor({ table, where, fields, title, intro, rowTitle, sor
 function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, unique, client_id, where, av, onMessage, transform }: {
   table: string; fields: FieldSpec[]; rows: Row[]; rowTitle: (r: Row) => string; defaults?: Record<string, unknown>; addLabel: string; canEdit: boolean
   unique?: string; client_id: string; where?: Where; av: ReturnType<typeof useAllowedValues>; onMessage: (m: { kind: 'success' | 'error'; text: string } | null) => void
-  transform?: (row: Record<string, unknown>) => Record<string, unknown>
+  transform?: (row: Record<string, unknown>, base: Row | null) => Record<string, unknown>
 }) {
   const t = useT()
   const draftOf = (r: Row | null) => Object.fromEntries(fields.map(f => [f.key, r ? toText(f, get(r, f.key)) : toText(f, defaults?.[f.key])]))
@@ -133,7 +133,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
         if (f.key.startsWith('attributes.')) { setPath(attrs, f.key.split('.').slice(1), v); touchedAttrs = true } else row[f.key] = v
       }
       if (touchedAttrs) row.attributes = attrs
-      return transform ? transform(row) : row
+      return transform ? transform(row, base) : row
     }
     const changes: Change[] = [
       ...changed.map(r => ({ table, op: 'update' as const, row: { id: r.id, ...build(drafts[r.id], r) } })),

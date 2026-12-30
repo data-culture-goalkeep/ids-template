@@ -28,6 +28,13 @@ import { Distribute } from './pages/stock/Distribute'
 import { GrantsOverview } from './pages/grants/GrantsOverview'
 import { Transactions } from './pages/grants/Transactions'
 import { RecordTxn } from './pages/grants/RecordTxn'
+import { StaffList } from './pages/staff/StaffList'
+import { StaffNew } from './pages/staff/StaffNew'
+import { StaffDetail } from './pages/staff/StaffDetail'
+import { JobList } from './pages/jobs/JobList'
+import { JobEdit } from './pages/jobs/JobEdit'
+import { JobDetail } from './pages/jobs/JobDetail'
+import { Placements } from './pages/jobs/Placements'
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
 import { initAnalytics } from './lib/analytics'
@@ -66,6 +73,14 @@ function Gate() {
         <Route path="grants" element={<GrantsOverview />} />
         <Route path="grants/transactions" element={<Transactions />} />
         <Route path="grants/new" element={<RecordTxn />} />
+        <Route path="staff" element={<StaffList />} />
+        <Route path="staff/new" element={<StaffNew />} />
+        <Route path="staff/:personId" element={<StaffDetail />} />
+        <Route path="jobs" element={<JobList />} />
+        <Route path="jobs/new" element={<JobEdit />} />
+        <Route path="jobs/:jobId" element={<JobDetail />} />
+        <Route path="jobs/:jobId/edit" element={<JobEdit />} />
+        <Route path="jobs/placements" element={<Placements />} />
         <Route path="admin" element={<Admin />} />
         <Route path="admin/:section" element={<Admin />} />
       </Route>
