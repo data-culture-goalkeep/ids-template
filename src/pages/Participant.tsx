@@ -9,9 +9,8 @@ import { useT } from '../lib/i18n'
 import { updateEnrollment, type EnrollmentForm, type Existing } from '../lib/enrollment'
 import { EnrollmentFields } from '../components/EnrollmentFields'
 import { Notice, StatusBadge } from '../components/ui'
-import { OFFLINE } from '../lib/powersync'
+import { OFFLINE, useHasSynced } from '../lib/powersync'
 import { loadParticipantLocal } from '../lib/local'
-import { useStatus } from '@powersync/react'
 
 async function loadParticipant(personId: string) {
   if (OFFLINE) return loadParticipantLocal(personId)
@@ -28,7 +27,7 @@ async function loadParticipant(personId: string) {
 function useSynced() {
   if (!OFFLINE) return true
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  return useStatus().hasSynced ?? false
+  return useHasSynced()
 }
 
 export function Participant() {

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { enrollmentSchema, type EnrollmentForm } from '../lib/enrollment'
 import { useAllowedValues, type Cohort, type Site } from '../lib/data'
 import { useLang } from '../lib/lang'
 import { useT } from '../lib/i18n'
 import { Button, Field, Input, Notice, Section, Select } from './ui'
+import { Lookup } from './Lookup'
 
 const LISTS = ['gender', 'disability_status', 'relationship_type', 'enrollment_stage', 'enrollment_status', 'consent_by']
 
@@ -25,7 +26,7 @@ export function EnrollmentFields(props: Props) {
 }
 
 function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: Props & { av: ReturnType<typeof useAllowedValues> }) {
-  const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting, isDirty } } =
+  const { register, control, handleSubmit, watch, setValue, formState: { errors, isSubmitting, isDirty } } =
     useForm<EnrollmentForm>({ resolver: zodResolver(enrollmentSchema), defaultValues: defaults })
   const t = useT()
   const site = watch('site_id'), status = watch('status'), consent = watch('consent_given')
@@ -57,7 +58,10 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: P
       </Section>
 
       <Section title={t('form.enrollment')}>
-        <Field label={t('f.site')} required error={e('site_id')}><Select aria-invalid={!!e('site_id')} placeholder={t('common.choose')} options={sites.map(s => ({ value: s.id, label: s.name }))} {...register('site_id')} /></Field>
+        <Field label={t('f.site')} required error={e('site_id')}>
+          <Controller control={control} name="site_id" render={({ field }) => (
+            <Lookup label={t('f.site')} invalid={!!e('site_id')} value={field.value ?? ''} onChange={v => { field.onChange(v); field.onBlur() }} options={sites.map(s => ({ value: s.id, label: s.name }))} />)} />
+        </Field>
         <Field label={t('f.grade')} required error={e('grade')} hint={site && !grades.length ? t('f.noGroups') : undefined}>
           <Select aria-invalid={!!e('grade')} placeholder={site ? t('common.choose') : t('f.chooseSchoolFirst')} disabled={!site} options={grades} {...register('grade')} /></Field>
         <Field label={t('f.stage')} required error={e('stage')}><Select options={stageOptions} {...register('stage')} /></Field>

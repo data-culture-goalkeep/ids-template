@@ -9,6 +9,7 @@ import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import type { Session } from '../../lib/sessions'
 import { Badge, Button, Field, Notice, Select } from '../../components/ui'
+import { Lookup } from '../../components/Lookup'
 
 export function SessionList() {
   const { appUser } = useSession()
@@ -59,8 +60,8 @@ export function SessionList() {
       {saved && <Notice kind="success">{t('ses.saved')}</Notice>}
       <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
         <Field label={t('f.class')}>
-          <Select value={cls} placeholder={t('ses.allClasses')} options={classes.map(c => ({ value: c.id, label: c.name }))}
-            onChange={e => { setCls(e.target.value); setParams(e.target.value ? { class: e.target.value } : {}, { replace: true }) }} />
+          <Lookup label={t('f.class')} value={cls} allLabel={t('ses.allClasses')} options={classes.map(c => ({ value: c.id, label: c.name }))}
+            onChange={v => { setCls(v); setParams(v ? { class: v } : {}, { replace: true }) }} />
         </Field>
         <Field label={t('f.status')}>
           <Select value={status} placeholder={t('list.anyStatus')} options={av.options('session_status')} onChange={e => setStatus(e.target.value)} />

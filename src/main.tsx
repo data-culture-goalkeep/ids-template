@@ -16,6 +16,8 @@ import { SessionEdit } from './pages/sessions/SessionEdit'
 import { Rounds } from './pages/assess/Rounds'
 import { RoundClass } from './pages/assess/RoundClass'
 import { AssessmentEntry } from './pages/assess/AssessmentEntry'
+import { AdminRounds } from './pages/admin/AdminRounds'
+import { AdminLists } from './pages/admin/AdminLists'
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
 import { initAnalytics } from './lib/analytics'
@@ -43,6 +45,8 @@ function Gate() {
         <Route path="assessments" element={<Rounds />} />
         <Route path="assessments/:roundId" element={<RoundClass />} />
         <Route path="assessments/:roundId/:personId" element={<AssessmentEntry />} />
+        <Route path="admin" element={<AdminRounds />} />
+        <Route path="admin/lists" element={<AdminLists />} />
       </Route>
     </Routes>
   )

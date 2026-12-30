@@ -8,6 +8,7 @@ import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { COUNTS_AS_THERE, saveSession, sessionSchema, type Attendance, type Session, type SessionForm } from '../../lib/sessions'
 import { Button, Field, Input, Notice, Section, Segmented, Select } from '../../components/ui'
+import { Lookup } from '../../components/Lookup'
 
 const LISTS = ['session_status', 'session_mode', 'attendance_status']
 /** The marks shown on the roster, in list order; "partial" stays available in the data but is rare enough to leave off the phone screen. */
@@ -50,6 +51,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
   const others = useRows<Session>('session', { client_id }, { order: 'planned_on' })
 
   const classes = cohorts.filter(c => c.time_period_id === year.id || c.id === session?.cohort_id)
+  const classOptions = classes.map(c => ({ value: c.id, label: c.name, hint: sites.find(s => s.id === c.site_id)?.name }))
   const [form, setForm] = useState<SessionForm>(() => ({
     cohort_id: session?.cohort_id ?? params.get('class') ?? '', status: session?.status ?? 'held',
     date: session?.held_on ?? session?.planned_on ?? todayIso(), topic: session?.topic ?? '', subject_id: session?.subject_id ?? '',
@@ -115,8 +117,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
       <fieldset disabled={readOnly || busy} className="space-y-4">
         <Section title={t('ses.details')}>
           <Field label={t('f.class')} required error={e('cohort_id')}>
-            <Select aria-invalid={!!e('cohort_id')} value={form.cohort_id} disabled={!!session} placeholder={t('common.choose')}
-              options={classes.map(c => ({ value: c.id, label: c.name }))} onChange={ev => set('cohort_id')(ev.target.value)} />
+            <Lookup label={t('f.class')} invalid={!!e('cohort_id')} value={form.cohort_id} disabled={!!session} options={classOptions} onChange={set('cohort_id')} />
           </Field>
           <Field label={t('f.status')} required error={e('status')}>
             <Select aria-invalid={!!e('status')} value={form.status} options={av.options('session_status')} onChange={ev => set('status')(ev.target.value)} />
@@ -128,7 +129,7 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
             <Input aria-invalid={!!e('topic')} value={form.topic} onChange={ev => set('topic')(ev.target.value)} />
           </Field>
           <Field label={t('f.subject')}>
-            <Select value={form.subject_id} placeholder={t('f.notRecorded')} options={(subjects.data ?? []).map(s => ({ value: s.id, label: s.name }))} onChange={ev => set('subject_id')(ev.target.value)} />
+            <Lookup label={t('f.subject')} value={form.subject_id ?? ''} allLabel={t('f.notRecorded')} options={(subjects.data ?? []).map(s => ({ value: s.id, label: s.name }))} onChange={set('subject_id')} />
           </Field>
           <Field label={t('f.mode')}>
             <Select value={form.mode} placeholder={t('f.notRecorded')} options={av.options('session_mode')} onChange={ev => set('mode')(ev.target.value)} />

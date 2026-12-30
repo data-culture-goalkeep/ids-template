@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme {
   --color-ink: #1c2a26;
@@ -11,6 +12,38 @@
   --color-marigold-soft: #fbedc9;
   --color-alert: #b3261e;
   --color-alert-soft: #fbe3e1;
+
+  /* shadcn/ui tokens, mapped onto the Goalkeep palette so library components match the app */
+  --color-background: #ffffff;
+  --color-foreground: var(--color-ink);
+  --color-card: #ffffff;
+  --color-card-foreground: var(--color-ink);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-forest);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-paper);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-paper);
+  --color-muted-foreground: var(--color-ink-soft);
+  --color-accent: #e6efeb;
+  --color-accent-foreground: var(--color-forest-dark);
+  --color-destructive: var(--color-alert);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-marigold);
+  --color-sidebar: #ffffff;
+  --color-sidebar-foreground: var(--color-ink);
+  --color-sidebar-primary: var(--color-forest);
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #e6efeb;
+  --color-sidebar-accent-foreground: var(--color-forest-dark);
+  --color-sidebar-border: var(--color-line);
+  --color-sidebar-ring: var(--color-marigold);
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
 }
 
@@ -18,3 +51,4 @@ html, body, #root { height: 100%; }
 body { @apply bg-paper text-ink antialiased; font-size: 15px; }
 :focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+[cmdk-input]:focus-visible { outline: none; }

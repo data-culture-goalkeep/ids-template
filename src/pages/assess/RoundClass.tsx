@@ -8,7 +8,8 @@ import { useT } from '../../lib/i18n'
 import { useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
 import { roundOpen, type Assessment, type Round } from '../../lib/assessments'
-import { Badge, Field, Notice, Progress, Select } from '../../components/ui'
+import { Badge, Field, Notice, Progress } from '../../components/ui'
+import { Lookup } from '../../components/Lookup'
 
 /** One round, one class at a time: who has been assessed, their score and level, and who is left. */
 export function RoundClass() {
@@ -49,6 +50,7 @@ export function RoundClass() {
   if (!round) return <Notice kind="error">{t('asm.roundNotFound')}</Notice>
 
   const completed = students.filter(s => s.a?.completion_status === 'completed')
+  const partial = students.filter(s => s.a && s.a.completion_status !== 'completed').length
   const avg = completed.length ? completed.reduce((s, x) => s + (x.a!.score ?? 0), 0) / completed.length : null
   const max = completed[0]?.a?.max_score ?? null
   const levels = ['beginner', 'developing', 'proficient'].map(l => ({ l, n: completed.filter(s => s.a!.level === l).length }))
@@ -71,13 +73,14 @@ export function RoundClass() {
 
       <div className="grid gap-4 rounded-lg border border-line bg-white p-4 sm:grid-cols-2">
         <Field label={t('f.class')}>
-          <Select value={cls} options={classes.map(c => ({ value: c.id, label: c.name }))} onChange={e => setParams({ class: e.target.value }, { replace: true })} />
+          <Lookup label={t('f.class')} value={cls} options={classes.map(c => ({ value: c.id, label: c.name }))} onChange={v => setParams({ class: v }, { replace: true })} />
         </Field>
         <div className="space-y-2 self-end">
           <Progress done={completed.length} total={students.length} label={t('asm.assessed')} />
           <p className="text-[14px] text-ink-soft">
             {avg != null && <>{t('asm.average', { score: avg.toFixed(1), max: max ?? '' })} · </>}
             {levels.map(x => `${x.n} ${av.label('assessment_level', x.l)}`).join(' · ')}
+            {partial > 0 && <> · <span className="font-medium text-[#7a5200]">{t('asm.partialCount', { n: partial })}</span></>}
           </p>
         </div>
       </div>
@@ -103,7 +106,7 @@ export function RoundClass() {
                       <span className="tabular-nums font-semibold">{a.score ?? 0} / {a.max_score ?? '—'}</span>
                       {a.completion_status === 'completed' && a.level
                         ? <Badge value={a.level} label={av.label('assessment_level', a.level)} />
-                        : <Badge value="in_progress" label={av.label('completion_status', 'in_progress')} />}
+                        : <Badge value="in_progress" label={t('asm.partial')} />}
                     </div>
                   ) : <span className="text-[14px] text-ink-soft">{t('asm.notYet')}</span>}
                   <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-soft" />

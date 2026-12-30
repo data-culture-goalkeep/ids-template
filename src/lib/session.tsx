@@ -43,8 +43,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true
+    let userId: string | null = null
     const apply = async (s: Session | null) => {
       setSession(s)
+      userId = s?.user.id ?? null
       if (!s) { setAppUser(null); setLoading(false); return }
       setLoading(true)
       try { const u = await loadAppUser(s); if (alive) { setAppUser(u); setError(null); if (u) identifyUser(u) } }
@@ -52,8 +54,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       finally { if (alive) setLoading(false) }
     }
     supabase.auth.getSession().then(({ data }) => apply(data.session))
+    // Supabase reports SIGNED_IN again whenever the tab regains focus and on token refresh. Only a different
+    // person (or a sign-out) reloads the account; otherwise the new token is kept quietly, with no loading screen.
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') apply(s)
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && s?.user.id !== userId)) apply(s)
       else setSession(s)
     })
     return () => { alive = false; sub.subscription.unsubscribe() }

@@ -25,10 +25,13 @@ export function Rounds() {
   const { access } = useModuleAccess()
 
   const active = useMemo(() => (enr.data ?? []).filter(e => e.status === 'active'), [enr.data])
-  const done = useMemo(() => {
-    const m = new Map<string, Set<string>>()
-    for (const a of asm.data ?? []) if (a.completion_status === 'completed') (m.get(a.assessment_round_id) ?? m.set(a.assessment_round_id, new Set()).get(a.assessment_round_id)!).add(a.person_id)
-    return m
+  const [done, partial] = useMemo(() => {
+    const d = new Map<string, Set<string>>(), p = new Map<string, number>()
+    for (const a of asm.data ?? []) {
+      if (a.completion_status === 'completed') (d.get(a.assessment_round_id) ?? d.set(a.assessment_round_id, new Set()).get(a.assessment_round_id)!).add(a.person_id)
+      else p.set(a.assessment_round_id, (p.get(a.assessment_round_id) ?? 0) + 1)
+    }
+    return [d, p]
   }, [asm.data])
 
   if (setup.isLoading || rounds.isLoading || av.isLoading || asm.isLoading || enr.isLoading) return <p>{t('common.loading')}</p>
@@ -57,6 +60,7 @@ export function Rounds() {
                   {tools.data?.find(x => x.id === r.assessment_tool_id)?.name} · {av.label('round_type', r.round_type)} · {fmtDate(r.window_start)} – {fmtDate(r.window_end)}
                 </p>
                 <Progress done={n} total={pool.length} label={t('asm.assessed')} />
+                {(partial.get(r.id) ?? 0) > 0 && <p className="mt-2"><Badge value="in_progress" label={t('asm.partialCount', { n: partial.get(r.id)! })} /></p>}
               </Link>
             </li>
           )

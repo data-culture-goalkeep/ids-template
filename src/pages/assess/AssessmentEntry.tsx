@@ -149,12 +149,15 @@ function Entry({ round, tool, questions, existing, responses, history, rounds, a
           {base?.score != null && round.round_type !== 'baseline' && left === 0 && (
             <span className="text-[14px] text-ink-soft">{t('asm.change', { n: (total - base.score >= 0 ? '+' : '') + (total - base.score) })}</span>
           )}
-          {left > 0 && <span className="text-[14px] text-ink-soft">{t('asm.left', { n: left })}</span>}
+          {left > 0 && <span className="text-[14px] text-ink-soft">{t('asm.left', { n: left, total: questions.length })}</span>}
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-3">
-            <Button type="button" disabled={busy} onClick={() => save(true)}>{nextTodo ? t('asm.saveNext') : t('asm.save')}</Button>
-            {nextTodo && <Button type="button" variant="quiet" disabled={busy} onClick={() => save(false)}>{t('asm.save')}</Button>}
+            {/* With questions left unscored, the buttons say so: the entry is saved as partial. */}
+            <Button type="button" disabled={busy} onClick={() => save(true)}>
+              {left > 0 ? (nextTodo ? t('asm.savePartialNext') : t('asm.savePartial')) : nextTodo ? t('asm.saveNext') : t('asm.save')}
+            </Button>
+            {nextTodo && <Button type="button" variant="quiet" disabled={busy} onClick={() => save(false)}>{left > 0 ? t('asm.savePartial') : t('asm.save')}</Button>}
           </div>
         )}
       </div>

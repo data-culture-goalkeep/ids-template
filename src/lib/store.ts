@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery as useTanQuery } from '@tanstack/react-query'
 import { useQuery as usePsQuery, useStatus } from '@powersync/react'
 import { ids } from './supabase'
-import { BOOLEANS, JSONS, OFFLINE, db, safeJson } from './powersync'
+import { BOOLEANS, JSONS, OFFLINE, db, safeJson, useHasSynced } from './powersync'
 import { qc } from './queryClient'
 
 /**
@@ -20,7 +20,7 @@ const toLocal = (r: Record<string, unknown>) => Object.fromEntries(Object.entrie
   [k, typeof v === 'boolean' ? (v ? 1 : 0) : v !== null && typeof v === 'object' ? JSON.stringify(v) : v ?? null]))
 
 function useRowsLocal<T>(table: string, where: Where, { order, desc, enabled = true }: Opts = {}): RowsResult<T> {
-  const synced = useStatus().hasSynced || !navigator.onLine
+  const synced = useHasSynced()
   const cols = Object.keys(where)
   const sql = `SELECT * FROM ${table}${cols.length ? ' WHERE ' + cols.map(c => where[c] == null ? `${c} IS NULL` : `${c} = ?`).join(' AND ') : ''}`
     + (order ? ` ORDER BY ${order}${desc ? ' DESC' : ''}` : '')

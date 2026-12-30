@@ -1,3 +1,4 @@
+import { Lookup } from '../components/Lookup'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -66,12 +67,15 @@ export function Participants() {
   const setFilter = (id: string, value: string) => setFilters(f => [...f.filter(x => x.id !== id), ...(value ? [{ id, value }] : [])])
   const grades = useMemo(() => [...new Set(data.map(r => r.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data])
   const active = data.filter(r => r.status === 'active').length
+  const schools = useMemo(() => (setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name })), [setup.data])
 
   const filterControl = (id: string) => {
     const label = t('list.filterBy', { col: t(HEAD[id]) })
     if (id === 'name' || id === 'externalId') return <Input aria-label={label} placeholder={t('list.filter')} className="min-h-9 text-[14px] font-normal" value={filterOf(id)} onChange={e => setFilter(id, e.target.value)} />
+    // School points to another record, so it is a searchable lookup; the rest are fixed lists, so dropdowns.
+    if (id === 'siteId') return <Lookup compact label={label} allLabel={t('list.all')} options={schools} value={filterOf(id)} onChange={v => setFilter(id, v)} />
     const options = id === 'gender' ? av.options('gender') : id === 'status' ? av.options('enrollment_status')
-      : id === 'siteId' ? (setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name })) : id === 'grade' ? grades.map(g => ({ value: g, label: g })) : null
+      : id === 'grade' ? grades.map(g => ({ value: g, label: g })) : null
     return options && <Select aria-label={label} density="sm" className="font-normal" placeholder={t('list.all')} options={options} value={filterOf(id)} onChange={e => setFilter(id, e.target.value)} />
   }
 
@@ -86,14 +90,14 @@ export function Participants() {
         </div>
         <label className="w-44 text-sm">
           <span className="mb-1 block font-medium">{t('list.year')}</span>
-          <Select value={year} onChange={e => setYearId(e.target.value)} options={(setup.data?.years ?? []).map(y => ({ value: y.id, label: y.name }))} />
+          <Lookup label={t('list.year')} value={year ?? ''} onChange={setYearId} options={(setup.data?.years ?? []).map(y => ({ value: y.id, label: y.name }))} />
         </label>
       </div>
 
       {/* Phones: filters above the cards. Laptops: sort and filter from the column headers. */}
       <div className="grid gap-2 rounded-lg border border-line bg-white p-3 sm:hidden">
         <Input type="search" aria-label={t('list.search')} placeholder={t('list.search')} value={filterOf('name')} onChange={e => setFilter('name', e.target.value)} />
-        <Select aria-label={t('f.site')} placeholder={t('list.allSchools')} options={(setup.data?.sites ?? []).map(s => ({ value: s.id, label: s.name }))} value={filterOf('siteId')} onChange={e => setFilter('siteId', e.target.value)} />
+        <Lookup label={t('f.site')} allLabel={t('list.allSchools')} options={schools} value={filterOf('siteId')} onChange={v => setFilter('siteId', v)} />
         <div className="grid grid-cols-2 gap-2">
           <Select aria-label={t('col.grade')} placeholder={t('list.allGrades')} options={grades.map(g => ({ value: g, label: t('common.grade', { g }) }))} value={filterOf('grade')} onChange={e => setFilter('grade', e.target.value)} />
           <Select aria-label={t('col.status')} placeholder={t('list.anyStatus')} options={av.options('enrollment_status')} value={filterOf('status')} onChange={e => setFilter('status', e.target.value)} />

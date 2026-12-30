@@ -1,3 +1,4 @@
+import { useStatus } from '@powersync/react'
 import { column, PowerSyncDatabase, Schema, Table, UpdateType, type Authenticator, type CrudEntry, type MutationUploader } from '@powersync/web'
 import { supabase } from './supabase'
 
@@ -110,12 +111,29 @@ export const upload: MutationUploader = async ({ database }) => {
 
 export async function connectSync() {
   if (!db || !POWERSYNC_URL) return
+  // Already syncing: keep the connection (and its progress) rather than restarting the download.
+  if (db.connected || db.currentStatus.connecting) return
   await db.init()
   await db.connect({ powerSyncEndpoint: POWERSYNC_URL, authenticator, upload })
 }
 
 /** On sign-out the local copy is wiped, so the next person on a shared phone sees nothing of it. */
 export async function clearSync() {
+  everSynced = false
+  try { localStorage.removeItem(SYNCED_KEY) } catch { /* private mode */ }
   if (!db) return
   await db.disconnectAndClear()
+}
+
+/**
+ * True once this device holds a complete copy. PowerSync's own flag can drop back to false for a moment while it
+ * reconnects (say, after the laptop wakes); screens should not go back to "Downloading" for that.
+ */
+// Remembered across reloads too, so opening the app on a synced device doesn't flash "Downloading" while it starts up.
+const SYNCED_KEY = 'ids.synced'
+let everSynced = (() => { try { return localStorage.getItem(SYNCED_KEY) === '1' } catch { return false } })()
+export function useHasSynced() {
+  const s = useStatus()
+  if (s.hasSynced && !everSynced) { everSynced = true; try { localStorage.setItem(SYNCED_KEY, '1') } catch { /* private mode */ } }
+  return everSynced || !!s.hasSynced || !navigator.onLine
 }

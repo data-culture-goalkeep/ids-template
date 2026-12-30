@@ -1,3 +1,4 @@
+import { mergeAllowed } from './allowed'
 import { useQuery } from '@tanstack/react-query'
 import { ids } from './supabase'
 import { OFFLINE } from './powersync'
@@ -5,7 +6,7 @@ import { useAllowedValuesLocal, useEnrollmentsLocal, useSetupLocal } from './loc
 
 export type Lang = 'en' | 'hi' | 'ta' | 'as'
 export type Option = { value: string; label: string }
-type AllowedRow = { list_name: string; value: string; label_en: string; label_hi: string | null; label_ta: string | null; label_as: string | null; sort_order: number | null }
+type AllowedRow = { list_name: string; value: string; label_en: string; label_hi: string | null; label_ta: string | null; label_as: string | null; sort_order: number | null; client_id: string | null; is_active: boolean | null }
 
 /** Without generated types, supabase-js can't tell one-to-one embeds from lists, so results are cast here. */
 function unwrap<T>(r: { data: unknown; error: { message: string } | null }): T {
@@ -17,9 +18,9 @@ function unwrap<T>(r: { data: unknown; error: { message: string } | null }): T {
 function useAllowedValuesOnline(lists: string[], lang: Lang) {
   const q = useQuery({
     queryKey: ['allowed_value', lists.join(',')],
-    queryFn: async () => unwrap<AllowedRow[]>(await ids().from('allowed_value')
-      .select('list_name, value, label_en, label_hi, label_ta, label_as, sort_order')
-      .in('list_name', lists).eq('is_active', true).order('sort_order')),
+    queryFn: async () => mergeAllowed(unwrap<AllowedRow[]>(await ids().from('allowed_value')
+      .select('list_name, value, label_en, label_hi, label_ta, label_as, sort_order, client_id, is_active')
+      .in('list_name', lists).order('sort_order'))),
     staleTime: 60 * 60 * 1000,
   })
   const options = (list: string): Option[] =>

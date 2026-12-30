@@ -8,7 +8,7 @@ import { useRows } from './store'
  * The database's row-level security still decides what they can actually read and write.
  */
 export type Access = 'editable' | 'read_only' | 'hidden'
-export type ModuleKey = 'core' | 'delivery' | 'education'
+export type ModuleKey = 'core' | 'delivery' | 'education' | 'case' | 'mel_framework' | 'admin'
 const RANK: Record<Access, number> = { hidden: 0, read_only: 1, editable: 2 }
 
 export function useModuleAccess() {
@@ -23,7 +23,8 @@ export function useModuleAccess() {
     const enabled = cfg.data?.[0]?.setting_value
     const on = Array.isArray(enabled) ? new Set(enabled as string[]) : null
     return (m: ModuleKey): Access => {
-      if (on && !on.has(m)) return 'hidden'
+      // Admin isn't a client feature to switch on or off; only roles decide who gets it.
+      if (on && m !== 'admin' && !on.has(m)) return 'hidden'
       let best: Access = 'hidden'
       for (const r of rma.data ?? []) if (r.module === m && mine.has(r.role_id) && RANK[r.access] > RANK[best]) best = r.access
       return best
