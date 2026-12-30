@@ -56,9 +56,16 @@ read-only or hidden. The database's row-level security still decides what can ac
 | --- | --- | --- | --- |
 | core | Participants | list, enroll, edit | person, person_pii, person_relationship, enrollment |
 | delivery | Sessions & attendance | session list; log or edit a session with a roster of the class (everyone starts Present) | session, attendance |
-| education | Assessments | rounds with progress; one class per round with scores and levels; per-student scoring with baseline comparison and "Save and next" | assessment_round, assessment_tool, assessment_question, assessment, assessment_response |
+| education | Assessments | rounds with progress; one class per round with scores and levels; per-student scoring with baseline comparison, "Save and next", and partial entries | assessment_round, assessment_tool, assessment_question, assessment, assessment_response |
+| case | Cases & follow-ups | open cases with overdue follow-ups first; open a case (student lookup, concern, risk, summary, first follow-up); case page with follow-up timeline, risk and status, close and reopen | case (summary in `attributes.summary`), follow_up (`follow_up_type = 'case'`) |
+| mel_framework | Indicators & targets | month overview: every indicator by school against its target; monthly entry per school: draft → submitted → verified (by someone other than the submitter) or sent back with a note | outcome, indicator, target, indicator_value |
+| admin | Admin | assessment rounds (status and dates); dropdown lists (labels in four languages, order, shown or hidden, translation checked) | assessment_round, allowed_value |
 
-Sessions and Assessments read and write through `src/lib/store.ts`, which works the same online and offline.
+Sessions, Assessments, Cases, Indicators and Admin read and write through `src/lib/store.ts`, which works the same online and offline.
+
+UI components: [shadcn/ui](https://ui.shadcn.com) (settings in `components.json`, components in `src/components/shadcn/`), with its colour tokens mapped onto the Goalkeep palette in `src/index.css`. The left menu is its Sidebar (collapsible to icons). Fields that point to another record (school, class, subject, student, year, month) use `src/components/Lookup.tsx`, the Combobox pattern (Popover + Command); fixed lists from `allowed_value` stay native dropdowns.
+
+Dropdown lists: Goalkeep's defaults (`client_id` null) are never changed from the app. An admin's edit saves a row for their client with the same list and value, which the app uses instead (`src/lib/allowed.ts`).
 A level (Beginner, Developing, Proficient) is set only when every question has a score; the cut-offs live on the tool (`attributes.levels`).
 
 ## Branches

@@ -17,6 +17,11 @@ import { Rounds } from './pages/assess/Rounds'
 import { RoundClass } from './pages/assess/RoundClass'
 import { AssessmentEntry } from './pages/assess/AssessmentEntry'
 import { AdminRounds } from './pages/admin/AdminRounds'
+import { CaseList } from './pages/cases/CaseList'
+import { CaseNew } from './pages/cases/CaseNew'
+import { CaseDetail } from './pages/cases/CaseDetail'
+import { IndicatorOverview } from './pages/indicators/IndicatorOverview'
+import { IndicatorEntry } from './pages/indicators/IndicatorEntry'
 import { AdminLists } from './pages/admin/AdminLists'
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
@@ -45,6 +50,11 @@ function Gate() {
         <Route path="assessments" element={<Rounds />} />
         <Route path="assessments/:roundId" element={<RoundClass />} />
         <Route path="assessments/:roundId/:personId" element={<AssessmentEntry />} />
+        <Route path="cases" element={<CaseList />} />
+        <Route path="cases/new" element={<CaseNew />} />
+        <Route path="cases/:caseId" element={<CaseDetail />} />
+        <Route path="indicators" element={<IndicatorOverview />} />
+        <Route path="indicators/enter" element={<IndicatorEntry />} />
         <Route path="admin" element={<AdminRounds />} />
         <Route path="admin/lists" element={<AdminLists />} />
       </Route>

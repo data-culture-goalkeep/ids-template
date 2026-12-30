@@ -42,6 +42,13 @@ export const AppSchema = new Schema({
   assessment_round: new Table({ client_id: t, assessment_tool_id: t, round_type: t, time_period_id: t, label: t, program_id: t, cohort_id: t, window_start: t, window_end: t, status: t, ...std }),
   assessment: new Table({ client_id: t, assessment_round_id: t, person_id: t, site_id: t, program_id: t, subject_id: t, baseline_assessment_id: t, is_external: i, assessed_on: t, assessor_id: t, score: r, max_score: r, level: t, completion_status: t, ...std }, { indexes: { round: ['assessment_round_id'], person: ['person_id'] } }),
   assessment_response: new Table({ client_id: t, assessment_id: t, question_id: t, item_code: t, response: t, score: r, max_score: r, ...std }, { indexes: { assessment: ['assessment_id'] } }),
+  // Cases & follow-ups, Indicators & targets (Dec 2026)
+  case: new Table({ client_id: t, person_id: t, cohort_id: t, site_id: t, case_type: t, stage: t, opened_on: t, risk_level: t, severity: t, triggered_by_indicator_id: t, owner_id: t, status: t, closed_on: t, resolution_type: t, closure_reason: t, themes: t, ...std }, { indexes: { person: ['person_id'] } }),
+  follow_up: new Table({ client_id: t, person_id: t, household_id: t, organisation_id: t, case_id: t, placement_id: t, session_id: t, follow_up_type: t, due_on: t, done_on: t, contact_status: t, adopted: i, non_adoption_reason: t, income_amount: r, income_period: t, production_quantity: r, production_unit: t, sales_value: r, credit_received_amount: r, employer_organisation_id: t, job_role: t, monthly_pay: r, spell_start: t, spell_end: t, outcome: t, ...std }, { indexes: { case_: ['case_id'] } }),
+  outcome: new Table({ client_id: t, code: t, name: t, description: t, program_id: t, sort_order: i, ...std }),
+  indicator: new Table({ client_id: t, code: t, name: t, definition: t, unit: t, direction: t, frequency: t, disaggregations: t, data_source: t, outcome_id: t, program_id: t, assessment_tool_id: t, version: i, status: t, ...std }),
+  indicator_value: new Table({ client_id: t, indicator_id: t, time_period_id: t, measured_on: t, collected_on: t, program_id: t, site_id: t, cohort_id: t, geographic_unit_id: t, value: r, source: t, status: t, note: t, ...std }, { indexes: { period: ['time_period_id'] } }),
+  target: new Table({ client_id: t, indicator_id: t, program_id: t, geographic_unit_id: t, site_id: t, time_period_id: t, applies_to_all: i, period_start: t, period_end: t, target_type: t, target_value: r, ...std }),
 })
 
 export const db = OFFLINE ? new PowerSyncDatabase({
@@ -52,7 +59,7 @@ export const db = OFFLINE ? new PowerSyncDatabase({
 if (db) (window as any)._powersync = db
 
 /** Columns that are booleans in Postgres but 0/1 in SQLite. */
-export const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active', 'can_see_personal_data', 'is_external'])
+export const BOOLEANS = new Set(['consent_given', 'is_primary_caregiver', 'is_active', 'can_see_personal_data', 'is_external', 'adopted', 'applies_to_all'])
 /** Columns that are JSON in Postgres but text in SQLite. */
 export const JSONS = new Set(['attributes', 'labels', 'setting_value', 'application_responses'])
 const toPostgres = (data: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(data).map(([k, v]) =>

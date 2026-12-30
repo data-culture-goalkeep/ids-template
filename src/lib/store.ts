@@ -22,7 +22,7 @@ const toLocal = (r: Record<string, unknown>) => Object.fromEntries(Object.entrie
 function useRowsLocal<T>(table: string, where: Where, { order, desc, enabled = true }: Opts = {}): RowsResult<T> {
   const synced = useHasSynced()
   const cols = Object.keys(where)
-  const sql = `SELECT * FROM ${table}${cols.length ? ' WHERE ' + cols.map(c => where[c] == null ? `${c} IS NULL` : `${c} = ?`).join(' AND ') : ''}`
+  const sql = `SELECT * FROM "${table}"${cols.length ? ' WHERE ' + cols.map(c => where[c] == null ? `${c} IS NULL` : `${c} = ?`).join(' AND ') : ''}`
     + (order ? ` ORDER BY ${order}${desc ? ' DESC' : ''}` : '')
   const params = cols.filter(c => where[c] != null).map(c => where[c])
   const q = usePsQuery<Record<string, unknown>>(enabled ? sql : 'SELECT 1 WHERE 0', enabled ? params : [])
@@ -61,8 +61,8 @@ export async function saveRows(changes: Change[]) {
       for (const { table, op, row } of changes) {
         const r = toLocal(row)
         const cols = Object.keys(r).filter(c => c !== 'id')
-        if (op === 'insert') await tx.execute(`INSERT INTO ${table} (id, ${cols.join(', ')}) VALUES (?, ${cols.map(() => '?').join(', ')})`, [row.id, ...cols.map(c => r[c])])
-        else if (cols.length) await tx.execute(`UPDATE ${table} SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map(c => r[c]), row.id])
+        if (op === 'insert') await tx.execute(`INSERT INTO "${table}" (id, ${cols.join(', ')}) VALUES (?, ${cols.map(() => '?').join(', ')})`, [row.id, ...cols.map(c => r[c])])
+        else if (cols.length) await tx.execute(`UPDATE "${table}" SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map(c => r[c]), row.id])
       }
     })
     return

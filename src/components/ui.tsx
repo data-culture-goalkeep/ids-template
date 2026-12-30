@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Option } from '../lib/data'
 
@@ -25,6 +25,9 @@ export function Field({ label, error, hint, required, children }: { label: strin
 }
 
 const control = 'block w-full min-h-11 rounded-md border border-line bg-white px-3 text-[15px] aria-[invalid=true]:border-alert'
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>((p, ref) =>
+  <textarea ref={ref} rows={3} {...p} className={cx(control, 'py-2 leading-snug', p.className)} />)
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>((p, ref) =>
   <input ref={ref} {...p} className={cx(control, p.className)} />)
@@ -101,6 +104,8 @@ const toneMore: Record<string, string> = {
   open: 'bg-[#dcefe6] text-forest-dark', closed: 'bg-[#eceeed] text-ink-soft',
   proficient: 'bg-[#dcefe6] text-forest-dark', developing: 'bg-marigold-soft text-[#7a5200]', beginner: 'bg-alert-soft text-alert',
   completed: 'bg-[#dcefe6] text-forest-dark', in_progress: 'bg-marigold-soft text-[#7a5200]',
+  risk_high: 'bg-alert-soft text-alert', risk_medium: 'bg-marigold-soft text-[#7a5200]', risk_low: 'bg-[#eceeed] text-ink-soft',
+  escalated: 'bg-alert-soft text-alert', draft: 'bg-[#eceeed] text-ink-soft', submitted: 'bg-[#e4e8f5] text-[#2b3a67]', verified: 'bg-[#dcefe6] text-forest-dark', rejected: 'bg-alert-soft text-alert',
 }
 export function Badge({ value, label }: { value: string; label: string }) {
   return <span className={cx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium', toneMore[value] ?? tone[value] ?? tone.inactive)}>{label}</span>

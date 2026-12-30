@@ -5,8 +5,8 @@
 # - standard_lists: the shared dropdown choices and geography (no personal data)
 # - my_account: the signed-in user's own app_user and role rows
 # - client_setup: the client's years, programs, schools, groups, settings and its own choices
-#   plus who can open which module, subjects, assessment tools, questions and rounds, and sessions
-# - client_people: people, personal details, guardians, enrollments, attendance and assessment scores, for staff roles only
+#   plus who can open which module, subjects, assessment tools, questions and rounds, sessions, and outcomes, indicators, targets and reported values
+# - client_people: people, personal details, guardians, enrollments, attendance, assessment scores, and cases with their follow-ups, for staff roles only
 #   (funder_viewer gets none, matching the database's access rules)
 # Writes go back through Supabase, where the same row-level security applies.
 config:
@@ -45,6 +45,10 @@ streams:
       - SELECT * FROM ids.assessment_question WHERE client_id IN my_clients
       - SELECT * FROM ids.assessment_round WHERE client_id IN my_clients
       - SELECT * FROM ids.session WHERE client_id IN my_clients
+      - SELECT * FROM ids.outcome WHERE client_id IN my_clients
+      - SELECT * FROM ids.indicator WHERE client_id IN my_clients
+      - SELECT * FROM ids.target WHERE client_id IN my_clients
+      - SELECT * FROM ids.indicator_value WHERE client_id IN my_clients
 
   client_people:
     auto_subscribe: true
@@ -59,3 +63,5 @@ streams:
       - SELECT * FROM ids.attendance WHERE client_id IN staff_clients
       - SELECT * FROM ids.assessment WHERE client_id IN staff_clients
       - SELECT * FROM ids.assessment_response WHERE client_id IN staff_clients
+      - SELECT * FROM ids."case" WHERE client_id IN staff_clients
+      - SELECT * FROM ids.follow_up WHERE client_id IN staff_clients

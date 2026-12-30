@@ -46,6 +46,6 @@ export function identifyUser(u: { id: string; client_id: string; client_name?: s
 export function resetUser() { if (on) posthog.reset() }
 
 /** Named actions that matter for the product, beyond page views. Never pass names, phone numbers or free text. */
-export function track(event: 'enrollment_created' | 'enrollment_updated' | 'language_changed' | 'sync_completed' | 'session_saved' | 'assessment_saved', props?: Record<string, string | number | boolean>) {
+export function track(event: 'enrollment_created' | 'enrollment_updated' | 'language_changed' | 'sync_completed' | 'session_saved' | 'assessment_saved' | 'case_opened' | 'follow_up_logged' | 'case_closed' | 'indicator_values_saved', props?: Record<string, string | number | boolean>) {
   if (on) posthog.capture(event, props)
 }
