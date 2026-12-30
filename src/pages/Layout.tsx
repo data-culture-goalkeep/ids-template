@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { UnsavedProvider } from '../lib/unsaved'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarCheck, ClipboardList, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings, Users, type LucideIcon } from 'lucide-react'
@@ -107,6 +108,7 @@ function Shell() {
   const { lang, setLang } = useLang()
   const t = useT()
   const { pathname } = useLocation()
+  const headerRef = useHeaderHeight()
   const { access, settled } = useModuleAccess()
   const all = useModules()
   const mods = all.filter(m => access(m.key) !== 'hidden')
@@ -134,7 +136,7 @@ function Shell() {
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-paper">
-        <header className="bg-forest text-white">
+        <header ref={headerRef} className="sticky top-0 z-30 bg-forest text-white shadow-[0_1px_0_rgba(0,0,0,0.08)]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3">
             <MobileMenuButton />
             <div className="mr-auto min-w-0">
@@ -166,4 +168,22 @@ function NoModules({ funder }: { funder: boolean }) {
       <p className="mt-2 text-ink-soft">{funder ? t('home.funderBody') : t('home.noneBody')}</p>
     </section>
   )
+}
+
+/**
+ * The header stays pinned while the page scrolls (the menu button must always be reachable on a phone).
+ * Its height goes into --app-header so sticky table headers sit just below it rather than under it.
+ */
+function useHeaderHeight() {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const set = () => document.documentElement.style.setProperty('--app-header', `${el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return ref
 }

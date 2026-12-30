@@ -32,7 +32,7 @@ export function usePaged<T>(rows: T[], key: string, resetOn?: unknown) {
   const setSize = (n: number) => { setSizeRaw(n); setPage(1); try { localStorage.setItem(`ids.pageSize.${key}`, String(n)) } catch { /* storage unavailable */ } }
   const pager = on ? <Pager page={current} pages={pages} size={size} total={rows.length} onPage={go} onSize={setSize} /> : null
   /** Put `anchor` just above the list so changing page brings its top into view. */
-  const anchor = <div ref={top} className="scroll-mt-4" aria-hidden />
+  const anchor = <div ref={top} className="scroll-mt-[calc(var(--app-header,0px)+16px)]" aria-hidden />
   return { pageRows, pager, anchor, page: current, size }
 }
 

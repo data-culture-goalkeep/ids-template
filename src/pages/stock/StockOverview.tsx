@@ -115,7 +115,7 @@ export function StockOverview() {
         {shown.length === 0 ? <Notice>{t('stk.noMoves')}</Notice> : (
           <div className="relative overflow-x-auto rounded-lg border border-line bg-white lg:overflow-clip">
             <table className="w-full min-w-[40rem] text-left text-[15px]">
-              <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+              <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
                 <tr><th scope="col" className="px-4 py-2 font-medium">{t('f.date')}</th><th scope="col" className="px-3 py-2 font-medium">{t('stk.item')}</th>
                   <th scope="col" className="px-3 py-2 font-medium">{t('f.site')}</th><th scope="col" className="px-3 py-2 font-medium">{t('stk.whatHappened')}</th>
                   <th scope="col" className="px-4 py-2 text-right font-medium">{t('stk.change')}</th></tr>

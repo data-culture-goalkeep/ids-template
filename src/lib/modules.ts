@@ -8,7 +8,7 @@ import { useRows } from './store'
  * The database's row-level security still decides what they can actually read and write.
  */
 export type Access = 'editable' | 'read_only' | 'hidden'
-export type ModuleKey = 'core' | 'delivery' | 'education' | 'case' | 'mel_framework' | 'inventory' | 'finance' | 'staff' | 'livelihood' | 'admin'
+export type ModuleKey = 'core' | 'delivery' | 'education' | 'case' | 'mel_framework' | 'inventory' | 'finance' | 'staff' | 'livelihood' | 'visits' | 'feedback' | 'content' | 'admin'
 const RANK: Record<Access, number> = { hidden: 0, read_only: 1, editable: 2 }
 
 export function useModuleAccess() {

@@ -88,7 +88,7 @@ export function Placements() {
       {shown.length === 0 ? <Notice>{placed.length ? t('plc.noneMatch') : t('plc.none')}</Notice> : (
         <div className="relative overflow-x-auto rounded-lg border border-line bg-white lg:overflow-clip">
           <table className="w-full min-w-[44rem] text-left text-[15px]">
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr><th scope="col" className="px-4 py-2 font-medium">{t('f.name')}</th><th scope="col" className="px-3 py-2 font-medium">{t('job.job')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('plc.joined')}</th><th scope="col" className="px-3 py-2 text-right font-medium">{t('plc.pay')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('plc.lastCheck')}</th><th scope="col" className="px-4 py-2 font-medium">{t('plc.stage')}</th></tr>

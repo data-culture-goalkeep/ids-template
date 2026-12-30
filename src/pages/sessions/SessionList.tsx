@@ -81,7 +81,7 @@ export function SessionList() {
         {/* Wide screens: a table */}
         <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full text-left text-[15px]">
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr><th className="px-4 py-2 font-medium">{t('f.date')}</th><th className="px-4 py-2 font-medium">{t('f.class')}</th><th className="px-4 py-2 font-medium">{t('f.topic')}</th>
                 <th className="px-4 py-2 font-medium">{t('f.subject')}</th><th className="px-4 py-2 font-medium">{t('ses.attendance')}</th><th className="px-4 py-2 font-medium">{t('f.status')}</th>
                 <th className="w-10"><span className="sr-only">{t('common.view')}</span></th></tr>

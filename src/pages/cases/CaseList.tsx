@@ -123,7 +123,7 @@ export function CaseList() {
         <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full table-fixed text-left text-[15px]">
             <colgroup><col className="w-[23%]" /><col className="w-[20%]" /><col className="w-[19%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[11%]" /><col className="w-[3%]" /></colgroup>
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">{t('f.student')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('cas.colConcern')}</th>

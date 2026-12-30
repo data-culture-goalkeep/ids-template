@@ -49,6 +49,11 @@ export const AppSchema = new Schema({
   indicator: new Table({ client_id: t, code: t, name: t, definition: t, unit: t, direction: t, frequency: t, disaggregations: t, data_source: t, outcome_id: t, program_id: t, assessment_tool_id: t, version: i, status: t, ...std }),
   indicator_value: new Table({ client_id: t, indicator_id: t, time_period_id: t, measured_on: t, collected_on: t, program_id: t, site_id: t, cohort_id: t, geographic_unit_id: t, value: r, source: t, status: t, note: t, ...std }, { indexes: { period: ['time_period_id'] } }),
   target: new Table({ client_id: t, indicator_id: t, program_id: t, geographic_unit_id: t, site_id: t, time_period_id: t, applies_to_all: i, period_start: t, period_end: t, target_type: t, target_value: r, ...std }),
+  // Visits & meetings, Feedback, Content & resources (Dec 2026)
+  interaction: new Table({ client_id: t, interaction_type: t, occurred_on: t, person_id: t, site_id: t, staff_id: t, program_id: t, topics: t, notes: t, actions: t, headcount: i, ...std }, { indexes: { person: ['person_id'], site: ['site_id'] } }),
+  feedback: new Table({ client_id: t, feedback_type: t, person_id: t, site_id: t, submitted_at: t, rating: r, details: t, priority: t, status: t, resolved_on: t, ...std }),
+  content_item: new Table({ client_id: t, title: t, content_type: t, program_id: t, subject_id: t, language: t, version: t, released_on: t, url: t, ...std }),
+  content_delivery: new Table({ client_id: t, content_item_id: t, person_id: t, cohort_id: t, site_id: t, channel: t, shared_on: t, received_on: t, used_on: t, ...std }, { indexes: { item: ['content_item_id'] } }),
   // Staff & assignments, Jobs & placements (Dec 2026)
   assignment: new Table({ client_id: t, person_id: t, assignment_role: t, program_id: t, cohort_id: t, site_id: t, subject_id: t, time_period_id: t, start_date: t, end_date: t, ...std }, { indexes: { person: ['person_id'] } }),
   job_opening: new Table({ client_id: t, employer_organisation_id: t, title: t, job_role: t, program_id: t, geographic_unit_id: t, employment_type: t, openings_count: i, monthly_pay_min: r, monthly_pay_max: r, requirements: t, opened_on: t, closes_on: t, status: t, ...std }),

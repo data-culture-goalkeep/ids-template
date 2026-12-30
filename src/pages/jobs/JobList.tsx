@@ -85,7 +85,7 @@ export function JobList() {
         <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full table-fixed text-left text-[15px]">
             <colgroup><col className="w-[32%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-[15%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[3%]" /></colgroup>
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">{t('job.job')}</th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">{t('job.filled')}</th>

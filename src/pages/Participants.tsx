@@ -144,7 +144,7 @@ export function Participants() {
 
         <div className="hidden overflow-x-auto rounded-lg border border-line bg-white sm:block lg:overflow-clip">
           <table className="w-full min-w-[40rem] text-left text-[15px]">
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr>
                 {head('name', 'px-4')}{head('gender')}{head('siteId')}{head('grade')}{head('enrolledOn')}{head('status')}
                 <th scope="col" className="w-10"><span className="sr-only">{t('common.view')}</span></th>

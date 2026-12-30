@@ -37,11 +37,18 @@ import { JobEdit } from './pages/jobs/JobEdit'
 import { JobDetail } from './pages/jobs/JobDetail'
 import { Placements } from './pages/jobs/Placements'
 import { ModuleSetup } from './pages/shared/ModuleSetup'
+import { OrgList } from './pages/shared/OrgList'
+import { VisitList, VisitPage } from './pages/visits/Visits'
+import { FeedbackList, FeedbackPage } from './pages/feedback/Feedback'
+import { ContentDetail, ContentList } from './pages/content/Content'
+function VisitById() { const { visitId } = useParams(); return <VisitPage id={visitId} /> }
+function FeedbackById() { const { feedbackId } = useParams(); return <FeedbackPage id={feedbackId} /> }
 
-function Employers() { const t = useT(); return <ModuleSetup module="livelihood" sections={['employers']} base="/jobs/employers" title={t('adm.employers')} /> }
+function Employers() { const t = useT(); return <OrgList module="livelihood" role="employer" title={t('adm.employers')} sub={t('org.subEmployers')} addLabel={t('adm.addEmployer')} /> }
+function GrantOrgs() { const t = useT(); return <OrgList module="finance" title={t('adm.orgs')} sub={t('org.sub')} addLabel={t('adm.addOrg')} /> }
 function GrantSetup() {
   const t = useT(); const { section } = useParams()
-  return <ModuleSetup module="finance" sections={['grants', 'budget-lines', 'organisations']} current={section} base="/grants/setup" title={t('grt.setupTitle')} intro={t('grt.setupSub')} />
+  return <ModuleSetup module="finance" sections={['grants', 'budget-lines']} current={section} base="/grants/setup" title={t('grt.setupTitle')} intro={t('grt.setupSub')} />
 }
 import { PowerSyncContext } from '@powersync/react'
 import { db } from './lib/powersync'
@@ -91,6 +98,15 @@ function Gate() {
         <Route path="jobs/:jobId/edit" element={<JobEdit />} />
         <Route path="jobs/placements" element={<Placements />} />
         <Route path="jobs/employers" element={<Employers />} />
+        <Route path="grants/organisations" element={<GrantOrgs />} />
+        <Route path="visits" element={<VisitList />} />
+        <Route path="visits/new" element={<VisitPage />} />
+        <Route path="visits/:visitId" element={<VisitById />} />
+        <Route path="feedback" element={<FeedbackList />} />
+        <Route path="feedback/new" element={<FeedbackPage />} />
+        <Route path="feedback/:feedbackId" element={<FeedbackById />} />
+        <Route path="content" element={<ContentList />} />
+        <Route path="content/:itemId" element={<ContentDetail />} />
         <Route path="grants/setup" element={<GrantSetup />} />
         <Route path="grants/setup/:section" element={<GrantSetup />} />
         <Route path="admin" element={<Admin />} />

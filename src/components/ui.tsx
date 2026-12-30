@@ -116,7 +116,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ))
 
 const tone: Record<string, string> = {
-  active: 'bg-[#dcefe6] text-forest-dark', completed: 'bg-[#e4e8f5] text-[#2b3a67]',
+  active: 'bg-ok-soft text-ok', completed: 'bg-[#e4e8f5] text-[#2b3a67]',
   dropped_out: 'bg-alert-soft text-alert', transferred: 'bg-marigold-soft text-[#7a5200]', inactive: 'bg-[#eceeed] text-ink-soft',
 }
 
@@ -131,7 +131,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'success'; children: ReactNode }) {
   return <div role={kind === 'error' ? 'alert' : 'status'} className={cx('rounded-md px-4 py-3 text-[15px]',
-    kind === 'error' && 'bg-alert-soft text-alert', kind === 'success' && 'bg-[#dcefe6] text-forest-dark', kind === 'info' && 'bg-marigold-soft text-ink')}>{children}</div>
+    kind === 'error' && 'bg-alert-soft text-alert', kind === 'success' && 'bg-ok-soft text-ok', kind === 'info' && 'bg-marigold-soft text-ink')}>{children}</div>
 }
 
 /** Colors for a chosen option, by value; anything not listed uses the default dark green. */
@@ -169,14 +169,14 @@ export function Segmented({ name, label, options, value, onChange, disabled, col
 }
 
 const toneMore: Record<string, string> = {
-  held: 'bg-[#dcefe6] text-forest-dark', planned: 'bg-[#e4e8f5] text-[#2b3a67]', cancelled: 'bg-alert-soft text-alert', rescheduled: 'bg-marigold-soft text-[#7a5200]',
-  open: 'bg-[#dcefe6] text-forest-dark', closed: 'bg-[#eceeed] text-ink-soft',
-  proficient: 'bg-[#dcefe6] text-forest-dark', developing: 'bg-marigold-soft text-[#7a5200]', beginner: 'bg-alert-soft text-alert',
-  completed: 'bg-[#dcefe6] text-forest-dark', in_progress: 'bg-marigold-soft text-[#7a5200]',
+  held: 'bg-ok-soft text-ok', planned: 'bg-[#e4e8f5] text-[#2b3a67]', cancelled: 'bg-alert-soft text-alert', rescheduled: 'bg-marigold-soft text-[#7a5200]',
+  open: 'bg-ok-soft text-ok', closed: 'bg-[#eceeed] text-ink-soft',
+  proficient: 'bg-ok-soft text-ok', developing: 'bg-marigold-soft text-[#7a5200]', beginner: 'bg-alert-soft text-alert',
+  completed: 'bg-ok-soft text-ok', resolved: 'bg-ok-soft text-ok', in_progress: 'bg-marigold-soft text-[#7a5200]',
   risk_high: 'bg-alert-soft text-alert', risk_medium: 'bg-marigold-soft text-[#7a5200]', risk_low: 'bg-[#eceeed] text-ink-soft',
   applied: 'bg-[#e4e8f5] text-[#2b3a67]', shortlisted: 'bg-[#e4e8f5] text-[#2b3a67]', interviewed: 'bg-marigold-soft text-[#7a5200]', offered: 'bg-marigold-soft text-[#7a5200]',
-  joined: 'bg-[#dcefe6] text-forest-dark', left: 'bg-[#eceeed] text-ink-soft', withdrawn: 'bg-[#eceeed] text-ink-soft', filled: 'bg-[#e4e8f5] text-[#2b3a67]', suspended: 'bg-alert-soft text-alert',
-  escalated: 'bg-alert-soft text-alert', draft: 'bg-[#eceeed] text-ink-soft', submitted: 'bg-[#e4e8f5] text-[#2b3a67]', verified: 'bg-[#dcefe6] text-forest-dark', rejected: 'bg-alert-soft text-alert',
+  joined: 'bg-ok-soft text-ok', left: 'bg-[#eceeed] text-ink-soft', withdrawn: 'bg-[#eceeed] text-ink-soft', filled: 'bg-[#e4e8f5] text-[#2b3a67]', suspended: 'bg-alert-soft text-alert',
+  escalated: 'bg-alert-soft text-alert', draft: 'bg-[#eceeed] text-ink-soft', submitted: 'bg-[#e4e8f5] text-[#2b3a67]', verified: 'bg-ok-soft text-ok', rejected: 'bg-alert-soft text-alert',
 }
 export function Badge({ value, label }: { value: string; label: string }) {
   return <span className={cx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium', toneMore[value] ?? tone[value] ?? tone.inactive)}>{label}</span>

@@ -90,7 +90,7 @@ export function StaffList() {
         <div className="hidden overflow-clip rounded-lg border border-line bg-white md:block">
           <table className="w-full table-fixed text-left text-[15px]">
             <colgroup><col className="w-[26%]" /><col className="w-[44%]" /><col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[4%]" /></colgroup>
-            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
+            <thead className="sticky top-[var(--app-header,0px)] z-10 border-b border-line bg-paper text-[14px] text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">{t('f.name')}</th>
                 <th scope="col" className="px-3 py-2 font-medium">{t('stf.worksNow')}</th>

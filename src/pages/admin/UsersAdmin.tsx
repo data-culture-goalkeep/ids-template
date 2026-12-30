@@ -16,7 +16,7 @@ type UserRole = { id: string; app_user_id: string; role_id: string }
 type Draft = { role_id: string; status: string; person_id: string }
 
 const NEW = '__new_staff__'
-const ROLE_ORDER = ['admin', 'program_manager', 'field_staff', 'funder_viewer']
+const ROLE_ORDER = ['admin', 'leadership', 'program_manager', 'field_staff', 'funder_viewer']
 export const roleLabel = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, ' ')
 const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
 
