@@ -14,7 +14,7 @@ export default defineConfig({
       injectRegister: 'auto',
       manifest: {
         name: 'Goalkeep IDS', short_name: 'IDS', start_url: '/', display: 'standalone',
-        background_color: '#f6f8f7', theme_color: '#1f4d40',
+        background_color: '#f6f5f0', theme_color: '#2f4993',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
