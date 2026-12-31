@@ -1,6 +1,6 @@
 # Goalkeep IDS template
 
-The standard integrated data system (IDS) that Goalkeep sets up for NGO clients: one app where program staff enroll participants, take attendance, record assessments, visits and feedback, follow up on cases, and track stock, grants, jobs and progress against targets. Each client turns on the modules it needs (see **Modules and the left menu**). Live: https://ids-template.vercel.app (staging with offline mode: https://ids-template-git-staging-team-2955.vercel.app).
+The standard integrated data system (IDS) that Goalkeep sets up for NGO clients: one app where program staff enroll participants, take attendance, record assessments, visits and feedback, follow up on cases, and track stock, grants, jobs and progress against targets. Each client turns on the modules it needs (see **Modules and the left menu**). Live: https://ids-template.goalkeep.org (also https://ids-template.vercel.app; staging with offline mode: https://ids-template-git-staging-team-2955.vercel.app).
 
 ## Stack
 

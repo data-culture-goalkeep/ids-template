@@ -822,6 +822,7 @@ with sync_playwright() as pw:
 
         # Visits & meetings
         ctx, pg = page(1280, 900); pg.goto(base + '/visits'); pg.wait_for_selector('main table tbody tr', timeout=15000)
+        ok('browser tab: IDS and the module name', pg.title() == 'IDS · Visits')
         ok('visits: list with filters and count', pg.locator('main table tbody tr').count() == 2 and pg.locator('text=Showing 2 of 2').count() == 1)
         ok('visits: schools not visited flagged', pg.locator('text=Not visited for 30 days or more').count() == 1)
         pg.get_by_role('button', name='Log a visit').click(); pg.wait_for_selector('[role=dialog] h2')

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { UnsavedProvider } from '../lib/unsaved'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarCheck, ClipboardList, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings, Users, type LucideIcon } from 'lucide-react'
@@ -115,6 +115,9 @@ function Shell() {
   // Roles with no module (funder viewers, until funder reports are built) get a page saying so instead of empty screens.
   const none = settled && mods.length === 0
   const current = none ? { title: 'Goalkeep IDS', tabs: [] as Tab[] } : all.find(m => inModule(m, pathname)) ?? all[0]
+  // Browser tab: "IDS · <one-word module name>", so open tabs can be told apart.
+  const tabKey = none ? null : (all.find(m => inModule(m, pathname)) ?? all[0])?.key
+  useEffect(() => { document.title = tabKey ? `IDS · ${t('tab.' + tabKey)}` : 'Goalkeep IDS' }, [tabKey, t])
 
   const tab = ({ isActive }: { isActive: boolean }) =>
     `inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-1 text-[15px] font-medium ${isActive ? 'border-marigold text-white' : 'border-transparent text-white/75 hover:text-white'}`
