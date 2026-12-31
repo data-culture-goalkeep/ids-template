@@ -16,7 +16,7 @@ import { Lookup, type LookupOption } from '../../components/Lookup'
  */
 export type FieldSpec = {
   key: string; label: string; type: 'text' | 'textarea' | 'number' | 'pct' | 'date' | 'bool' | 'list' | 'ref'
-  list?: string; options?: LookupOption[]; required?: boolean; hint?: string; wide?: boolean; min?: number; max?: number; integer?: boolean
+  list?: string; options?: LookupOption[]; required?: boolean; hint?: string; wide?: boolean; min?: number; max?: number; integer?: boolean; currency?: boolean
   /** shown read-only once the row is saved (codes that records point at) */
   fixedOnceSaved?: boolean
 }
@@ -159,7 +159,7 @@ function Rows({ table, fields, rows, rowTitle, defaults, addLabel, canEdit, uniq
     if (f.type === 'bool') return <div key={f.key} className="self-end">{input}</div>
     return (
       <div key={f.key} className={f.wide ? 'sm:col-span-2 lg:col-span-3' : ''}>
-        <Field label={f.type === 'pct' ? `${f.label} (%)` : f.label} required={f.required} hint={f.hint} error={err ? t(err) : undefined}>{input}</Field>
+        <Field label={f.type === 'pct' ? `${f.label} (%)` : f.label} required={f.required} hint={f.hint} amount={f.currency ? d[f.key] : undefined} error={err ? t(err) : undefined}>{input}</Field>
       </div>
     )
   }

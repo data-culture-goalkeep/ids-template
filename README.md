@@ -1,6 +1,6 @@
 # Goalkeep IDS template
 
-The standard integrated data system (IDS) that Goalkeep sets up for NGO clients. This first version covers **enrollment of individuals**: a list of participants, a form to enroll someone, and a page to edit their details and enrollment.
+The standard integrated data system (IDS) that Goalkeep sets up for NGO clients: one app where program staff enroll participants, take attendance, record assessments, visits and feedback, follow up on cases, and track stock, grants, jobs and progress against targets. Each client turns on the modules it needs (see **Modules and the left menu**). Live: https://ids-template.vercel.app (staging with offline mode: https://ids-template-git-staging-team-2955.vercel.app).
 
 ## Stack
 
@@ -12,7 +12,7 @@ The standard integrated data system (IDS) that Goalkeep sets up for NGO clients.
 | Sign-in | Supabase Auth with Google |
 | Hosting | Vercel (static build; `vercel.json` sends every path to `index.html`) |
 
-Offline sync (PowerSync) is planned for version 1 and is not in this prototype yet.
+Offline mode uses PowerSync (see **Offline mode**). Usage analytics use PostHog with personal data masked.
 
 ## Run it locally
 
@@ -25,6 +25,7 @@ npm run dev
 ## Database
 
 - `supabase/migrations/` holds the `ids` schema as applied: 48 tables from the data dictionary, access rules and triggers.
+- `supabase/seed/20261231_visits_feedback_content_leadership.sql` adds the dropdown choices for Visits, Feedback and Content and the Leadership role. It was applied to Goalkeep WM by direct SQL; run it on any new project after the migrations.
 - `supabase/seed/demo_client.sql` loads one synthetic demo client (3 schools, 500 children and their guardians, two academic years). Every name and number in it is invented.
 
 How access works:
@@ -107,3 +108,23 @@ To sync another table: add it to the publication (new migration), the sync confi
 by their IDS user ID (with client and roles), never by email. Page addresses keep only the path, so "who opened which
 record" can be answered from page views without names. Events: page views, `enrollment_created`, `enrollment_updated`,
 `language_changed`, and exceptions (error tracking).
+
+## Tests
+
+`tests/e2e/` has two Playwright suites that run the built app against a mocked Supabase (no real data or sign-in needed):
+
+```bash
+pip install playwright && python -m playwright install chromium
+VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=x npm run build -- --outDir /tmp/dist-on
+VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=x VITE_POWERSYNC_URL=https://ps.invalid npm run build -- --outDir /tmp/dist-off
+python tests/e2e/test_modules.py online /tmp/dist-on 4310
+python tests/e2e/test_modules.py offline /tmp/dist-off 4311
+python tests/e2e/test_ids.py online /tmp/dist-on 4312
+python tests/e2e/test_ids.py offline /tmp/dist-off 4313
+```
+
+Each prints PASS/FAIL lines and exits non-zero on a failure. Set `CHROME=/path/to/chrome` to use an installed Chrome. Screenshots go to `/tmp`. Mock rows live in `tests/e2e/fixtures.json` (synthetic) and in the `NEW` dict at the top of `test_modules.py`; add rows and a route there when a module reads a new table.
+
+## Picking this up on a new Claude account
+
+See `docs/NEW_ACCOUNT.md` for the connections needed and a starting prompt.

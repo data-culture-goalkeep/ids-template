@@ -14,8 +14,9 @@ export function SignIn() {
     <main className="mx-auto flex min-h-full max-w-sm flex-col justify-center px-6 py-12">
       <p className="text-sm font-medium text-forest">{t('signin.brand')}</p>
       <h1 className="mt-1 text-3xl font-bold leading-tight">{t('signin.title')}</h1>
-      <p className="mt-3 text-ink-soft">{t('signin.sub')}</p>
-      <Button className="mt-8 w-full" onClick={go}>{t('signin.button')}</Button>
+      <p className="mt-3 text-ink">{t('signin.what')}</p>
+      <p className="mt-6 text-[14px] text-ink-soft">{t('signin.sub')}</p>
+      <Button className="mt-3 w-full" onClick={go}>{t('signin.button')}</Button>
       {error && <div className="mt-4"><Notice kind="error">{error}</Notice></div>}
     </main>
   )

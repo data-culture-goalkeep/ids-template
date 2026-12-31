@@ -156,7 +156,7 @@ function Check({ x, p, who, where, av, canEdit, late, onDone, onFail }: { x: Job
                 options={[{ value: 'yes', label: t('plc.yesWorking') }, { value: 'no', label: t('plc.noLeft') }]} tones={{ yes: 'border-[#2f7a57] bg-[#d9f0e3] text-[#14482f]', no: 'border-[#c2463b] bg-[#fbe0dd] text-[#8a1f17]' }} />
               {e('still_employed') && <p role="alert" className="mt-1 text-[13px] text-alert">{e('still_employed')}</p>}
             </div>
-            {f.still_employed === 'yes' && <Field label={t('plc.payNow')} error={e('monthly_pay')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay')} value={f.monthly_pay} onChange={ev => set('monthly_pay')(ev.target.value.replace(/\D/g, ''))} /></Field>}
+            {f.still_employed === 'yes' && <Field label={t('plc.payNow')} amount={f.monthly_pay} error={e('monthly_pay')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay')} value={f.monthly_pay} onChange={ev => set('monthly_pay')(ev.target.value.replace(/\D/g, ''))} /></Field>}
           </>}
           <div className="sm:col-span-2"><Field label={f.still_employed === 'no' ? t('plc.whyLeft') : t('f.whatHappened')}><Textarea value={f.outcome} onChange={ev => set('outcome')(ev.target.value)} /></Field></div>
           <div className="flex flex-wrap gap-3 sm:col-span-2">

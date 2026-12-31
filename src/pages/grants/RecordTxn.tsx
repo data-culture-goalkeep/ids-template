@@ -73,7 +73,7 @@ export function RecordTxn() {
                 options={(lines.data ?? []).filter(l => l.grant_id === f.grant_id).map(l => ({ value: l.id, label: l.budget_head, hint: t('grt.leftShort', { left: inr((l.amount ?? 0) - sum.lineSpent(l.id)) }) }))} onChange={set('budget_line_id')} />
             </Field>
           )}
-          <Field label={t('grt.amount')} required error={e('amount')}><Input inputMode="decimal" aria-invalid={!!e('amount')} className="tabular-nums" value={f.amount} onChange={ev => set('amount')(ev.target.value.replace(/[₹,\s]/g, ''))} /></Field>
+          <Field label={t('grt.amount')} required amount={f.amount} error={e('amount')}><Input inputMode="decimal" aria-invalid={!!e('amount')} className="tabular-nums" value={f.amount} onChange={ev => set('amount')(ev.target.value.replace(/[₹,\s]/g, ''))} /></Field>
           {f.kind !== 'receipt' && (
             <Field label={t('grt.paidTo')}>
               <Lookup label={t('grt.paidTo')} value={f.organisation_id} allLabel={t('grt.noVendor')} options={(orgs.data ?? []).filter(o => o.status !== 'closed').map(o => ({ value: o.id, label: o.name }))} onChange={set('organisation_id')} />

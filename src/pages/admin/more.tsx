@@ -19,7 +19,7 @@ export function useMoreAdmin(t: T, clientId: string | undefined): Section[] {
       rowTitle={r => `${r.name ?? ''}${r.attributes?.retired ? ` (${t('adm.retired')})` : ''}`} unique="name" sort={byName} defaults={{ item_type: 'stock', unit: 'pieces' }} fields={[
         { key: 'name', label: t('adm.name'), type: 'text', required: true }, { key: 'category', label: t('adm.category'), type: 'text' },
         { key: 'item_type', label: t('adm.kind'), type: 'list', list: 'item_type', required: true }, { key: 'unit', label: t('adm.countedIn'), type: 'text', required: true, hint: t('adm.countedInHint') },
-        { key: 'unit_price', label: t('adm.unitPrice'), type: 'number', min: 0 }, { key: 'attributes.reorder_level', label: t('adm.reorderLevel'), type: 'number', integer: true, min: 0, hint: t('adm.reorderHint') },
+        { key: 'unit_price', label: t('adm.unitPrice'), type: 'number', min: 0, currency: true }, { key: 'attributes.reorder_level', label: t('adm.reorderLevel'), type: 'number', integer: true, min: 0, hint: t('adm.reorderHint') },
         { key: 'attributes.retired', label: t('adm.retireItem'), type: 'bool', hint: t('adm.retireHint') }]} /> },
 
     { id: 'grants', group: G.finance, label: t('adm.grants'), render: e => <ConfigEditor table="grant_award" canEdit={e} title={t('adm.grants')} intro={t('adm.grantsSub')} addLabel={t('adm.addGrant')}
@@ -27,12 +27,12 @@ export function useMoreAdmin(t: T, clientId: string | undefined): Section[] {
       transform={r => r.start_date && r.end_date && String(r.end_date) < String(r.start_date) ? { ...r, end_date: r.start_date } : r} fields={[
         { key: 'name', label: t('adm.name'), type: 'text', required: true }, { key: 'funder_id', label: t('adm.funder'), type: 'ref', options: orgOpts, required: true },
         { key: 'start_date', label: t('adm.starts'), type: 'date', required: true }, { key: 'end_date', label: t('adm.ends'), type: 'date', required: true },
-        { key: 'approved_amount', label: t('adm.approvedAmount'), type: 'number', required: true, min: 0 }]} /> },
+        { key: 'approved_amount', label: t('adm.approvedAmount'), type: 'number', required: true, min: 0, currency: true }]} /> },
     { id: 'budget-lines', group: G.finance, label: t('adm.budgetLines'), render: e => <ConfigEditor table="grant_budget_line" canEdit={e} title={t('adm.budgetLines')} intro={t('adm.budgetLinesSub')} addLabel={t('adm.addBudgetLine')}
       rowTitle={r => `${grantOpts.find(g => g.value === r.grant_id)?.label ?? ''} · ${r.budget_head ?? ''}`}
       sort={(a, b) => String(a.grant_id).localeCompare(String(b.grant_id)) || String(a.budget_head).localeCompare(String(b.budget_head))} fields={[
         { key: 'grant_id', label: t('grt.grant'), type: 'ref', options: grantOpts, required: true, fixedOnceSaved: true }, { key: 'budget_head', label: t('adm.budgetHead'), type: 'text', required: true },
-        { key: 'amount', label: t('grt.budget'), type: 'number', required: true, min: 0 }]} /> },
+        { key: 'amount', label: t('grt.budget'), type: 'number', required: true, min: 0, currency: true }]} /> },
     { id: 'organisations', group: G.finance, label: t('adm.orgs'), render: () => <OrgList module="admin" title={t('adm.orgs')} sub={t('org.sub')} addLabel={t('adm.addOrg')} /> },
 
     { id: 'employers', group: G.jobs, label: t('adm.employers'), render: () => <OrgList module="admin" role="employer" title={t('adm.employers')} sub={t('org.subEmployers')} addLabel={t('adm.addEmployer')} /> },

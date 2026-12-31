@@ -1,6 +1,8 @@
 import { cloneElement, forwardRef, isValidElement, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { useT } from '../lib/i18n'
+import { useLang } from '../lib/lang'
+import { amountInWords } from '../lib/amountWords'
 import { ChevronDown, Check, Info, Search } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from './shadcn/popover'
 import type { Option } from '../lib/data'
@@ -38,9 +40,13 @@ export function Checkbox({ label, className, ...p }: Omit<InputHTMLAttributes<HT
  * A labelled field. `info` adds an (i) button beside the label that opens a short explanation on tap or keyboard,
  * for terms people may not know (not hover-only, so it works on phones).
  */
-export function Field({ label, error, hint, required, info, children }: { label: string; error?: string; hint?: string; required?: boolean; info?: string; children: ReactNode }) {
+export function Field({ label, error, hint, required, info, amount, children }: { label: string; error?: string; hint?: string; required?: boolean; info?: string; amount?: string | number | null; children: ReactNode }) {
   const id = useId()
+  const { lang } = useLang()
+  // For rupee fields: the typed amount in words, so 250000 vs 2500000 is easy to tell apart.
+  const words = amount === undefined || error ? null : amountInWords(amount, lang)
   const below = <>
+    {words && <span data-amount-words aria-live="polite" className="mt-1 block text-[13px] font-medium text-forest">{words}</span>}
     {hint && !error && <span className="mt-1 block text-[13px] text-ink-soft">{hint}</span>}
     {error && <span role="alert" className="mt-1 block text-[13px] text-alert">{error}</span>}
   </>

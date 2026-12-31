@@ -76,8 +76,8 @@ function Form({ job, clientId }: { job: Opening | null; clientId: string }) {
           <Field label={t('f.status')} info={t('info.jobStatus')}><Select value={f.status} options={av.options('job_opening_status')} onChange={ev => set('status')(ev.target.value)} /></Field>
         </Section>
         <Section title={t('job.payAndDates')}>
-          <Field label={t('job.payMin')} error={e('monthly_pay_min')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay_min')} value={f.monthly_pay_min} onChange={ev => set('monthly_pay_min')(ev.target.value.replace(/\D/g, ''))} /></Field>
-          <Field label={t('job.payMax')} error={e('monthly_pay_max')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay_max')} value={f.monthly_pay_max} onChange={ev => set('monthly_pay_max')(ev.target.value.replace(/\D/g, ''))} /></Field>
+          <Field label={t('job.payMin')} amount={f.monthly_pay_min} error={e('monthly_pay_min')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay_min')} value={f.monthly_pay_min} onChange={ev => set('monthly_pay_min')(ev.target.value.replace(/\D/g, ''))} /></Field>
+          <Field label={t('job.payMax')} amount={f.monthly_pay_max} error={e('monthly_pay_max')}><Input inputMode="numeric" aria-invalid={!!e('monthly_pay_max')} value={f.monthly_pay_max} onChange={ev => set('monthly_pay_max')(ev.target.value.replace(/\D/g, ''))} /></Field>
           <Field label={t('job.openedOn')} required error={e('opened_on')}><Input type="date" aria-invalid={!!e('opened_on')} value={f.opened_on} onChange={ev => set('opened_on')(ev.target.value)} /></Field>
           <Field label={t('job.closesOn')} hint={t('job.closesHint')} error={e('closes_on')}><Input type="date" aria-invalid={!!e('closes_on')} min={f.opened_on} value={f.closes_on} onChange={ev => set('closes_on')(ev.target.value)} /></Field>
           <div className="sm:col-span-2"><Field label={t('job.requirements')} hint={t('job.requirementsHint')}><Textarea value={f.requirements} onChange={ev => set('requirements')(ev.target.value)} /></Field></div>

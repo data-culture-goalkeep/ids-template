@@ -162,7 +162,7 @@ function Candidate({ p, name, ext, av, canEdit, months, followUps, clientId, onD
         <fieldset {...bind} disabled={busy} className="mt-3 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('job.moveFor', { name })}>
           <Field label={t('job.newStage')} info={t('info.stage')}><Select value={f.stage} options={next.map(s => ({ value: s, label: av.label('placement_stage', s) }))} onChange={e => setF({ ...f, stage: e.target.value })} /></Field>
           <Field label={t('job.onDate')}><Input type="date" max={todayIso()} value={f.on} onChange={e => setF({ ...f, on: e.target.value })} /></Field>
-          {f.stage === 'joined' && <Field label={t('job.startingPay')} hint={months.length ? t('job.checksBooked', { months: months.join(', ') }) : undefined}><Input inputMode="numeric" value={f.monthly_pay} onChange={e => setF({ ...f, monthly_pay: e.target.value.replace(/\D/g, '') })} /></Field>}
+          {f.stage === 'joined' && <Field label={t('job.startingPay')} amount={f.monthly_pay} hint={months.length ? t('job.checksBooked', { months: months.join(', ') }) : undefined}><Input inputMode="numeric" value={f.monthly_pay} onChange={e => setF({ ...f, monthly_pay: e.target.value.replace(/\D/g, '') })} /></Field>}
           {ending && <div className="sm:col-span-2"><Field label={t('job.why')} required><Input value={f.exit_reason} onChange={e => setF({ ...f, exit_reason: e.target.value })} /></Field></div>}
           {err && <p role="alert" className="text-[14px] text-alert sm:col-span-2">{err}</p>}
           <div className="flex flex-wrap gap-3 sm:col-span-2">
