@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CalendarClock, CheckCircle2, PhoneOff } from 'lucide-react'
 import { useSession } from '../../lib/session'
@@ -40,6 +41,7 @@ export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPane
   const who = enr.data?.find(e => e.person.id === c?.person_id)
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(params.get('saved') ? { kind: 'success', text: t('cas.opened') } : null)
   const [logging, setLogging] = useState<string | 'new' | null>(null)
+  const rm = useReadMode(false)
 
   const timeline = useMemo(() => [...(fus.data ?? [])].sort((a, b) =>
     Number(!!a.done_on) - Number(!!b.done_on) || (b.done_on ?? '').localeCompare(a.done_on ?? '') || (a.due_on ?? '').localeCompare(b.due_on ?? '')), [fus.data])
@@ -73,12 +75,17 @@ export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPane
       {!canEdit && <Notice>{t('mod.readOnly')}</Notice>}
 
       <section className="rounded-lg border border-line bg-white p-4 sm:p-5" aria-labelledby="sum-h">
-        <h2 id="sum-h" className="mb-1 text-base font-semibold">{av.label('case_type', c.case_type)}</h2>
+        <div className="flex flex-wrap items-start justify-between gap-3"><h2 id="sum-h" className="mb-1 text-base font-semibold">{av.label('case_type', c.case_type)}</h2><EditButton show={canEdit && !closed && !rm.editing} onEdit={rm.edit} /></div>
         <p className="mb-3 text-[14px] text-ink-soft">{t('cas.openedOn', { date: fmtDate(c.opened_on) })}{closed && <> · {t('cas.closedOn', { date: fmtDate(c.closed_on) })}</>}</p>
         <p className="whitespace-pre-line">{c.attributes?.summary ?? '—'}</p>
         {closed && <p className="mt-3 rounded-md bg-paper p-3 text-[15px]"><span className="font-medium">{av.label('case_resolution', c.resolution_type)}.</span> {c.closure_reason}</p>}
-        {!canEdit || closed ? <p className="mt-3 text-[14px] text-ink-soft">{t('cas.ownedBy', { name: staffOptions(users.data).find(o => o.value === c.owner_user_id)?.label ?? t('cas.noOwner') })}</p>
-          : <RiskStatus key={`${c.status}|${c.risk_level}|${c.owner_user_id}`} c={c} av={av} staff={staffOptions(users.data)} onDone={() => done(t('cas.updated'))} onFail={fail} />}
+        {!canEdit || closed || !rm.editing ? (
+          <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-[15px] sm:grid-cols-3">
+            <div><dt className="text-[13px] font-medium text-ink-soft">{t('f.risk')}</dt><dd>{c.risk_level ? av.label('risk_level', c.risk_level) : '—'}</dd></div>
+            <div><dt className="text-[13px] font-medium text-ink-soft">{t('f.status')}</dt><dd>{av.label('case_status', c.status)}</dd></div>
+            <div><dt className="text-[13px] font-medium text-ink-soft">{t('f.owner')}</dt><dd>{staffOptions(users.data).find(o => o.value === c.owner_user_id)?.label ?? t('cas.noOwner')}</dd></div>
+          </dl>)
+          : <div ref={rm.root}><RiskStatus key={`${c.status}|${c.risk_level}|${c.owner_user_id}`} c={c} av={av} staff={staffOptions(users.data)} onDone={() => { rm.view(); done(t('cas.updated')) }} onCancel={rm.view} onFail={fail} /></div>}
       </section>
 
       <section className="rounded-lg border border-line bg-white p-4 sm:p-5" aria-labelledby="fu-h">
@@ -120,18 +127,19 @@ export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPane
   )
 }
 
-function RiskStatus({ c, av, staff, onDone, onFail }: { c: Case; av: ReturnType<typeof useAllowedValues>; staff: { value: string; label: string }[]; onDone: () => void; onFail: (x: unknown) => void }) {
+function RiskStatus({ c, av, staff, onDone, onCancel, onFail }: { c: Case; av: ReturnType<typeof useAllowedValues>; staff: { value: string; label: string }[]; onDone: () => void; onCancel: () => void; onFail: (x: unknown) => void }) {
   const t = useT()
   const [v, setV] = useState({ risk_level: c.risk_level ?? '', status: c.status, owner_user_id: c.owner_user_id ?? '' })
   const changed = v.risk_level !== (c.risk_level ?? '') || v.status !== c.status || v.owner_user_id !== (c.owner_user_id ?? '')
   const { allow } = useUnsavedChanges(changed)
   return (
-    <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+    <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto_auto] sm:items-end">
       <Field label={t('f.risk')} info={t('info.risk')}><Select value={v.risk_level} options={av.options('risk_level')} onChange={e => setV({ ...v, risk_level: e.target.value })} /></Field>
       {/* Closing has its own form below, with a reason. */}
       <Field label={t('f.status')}><Select value={v.status} options={av.options('case_status').filter(o => o.value !== 'closed')} onChange={e => setV({ ...v, status: e.target.value })} /></Field>
       <Field label={t('f.owner')} info={t('info.owner')}><Lookup label={t('f.owner')} value={v.owner_user_id} options={staff} onChange={o => setV({ ...v, owner_user_id: o })} /></Field>
       <Button type="button" disabled={!changed} onClick={() => updateCase(c, { risk_level: v.risk_level, status: v.status, ...(v.owner_user_id ? { owner_user_id: v.owner_user_id } : {}) }).then(() => { allow(); onDone() }, onFail)}>{t('cas.update')}</Button>
+      <Button type="button" variant="quiet" onClick={() => { allow(); onCancel() }}>{t('common.cancel')}</Button>
     </div>
   )
 }

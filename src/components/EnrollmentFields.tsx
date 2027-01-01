@@ -7,6 +7,7 @@ import { useAllowedValues, type Cohort, type Site } from '../lib/data'
 import { useLang } from '../lib/lang'
 import { useT } from '../lib/i18n'
 import { Button, Field, Input, Notice, Section, Select } from './ui'
+import { EditButton, useReadMode } from './ReadMode'
 import { Lookup } from './Lookup'
 
 const LISTS = ['gender', 'disability_status', 'relationship_type', 'enrollment_stage', 'enrollment_status', 'consent_by']
@@ -14,6 +15,8 @@ const LISTS = ['gender', 'disability_status', 'relationship_type', 'enrollment_s
 type Props = {
   defaults: EnrollmentForm; sites: Site[]; cohorts: Cohort[]; yearId: string; mode: 'new' | 'edit'
   onSubmit: (v: EnrollmentForm) => Promise<void>; error?: string | null
+  /** false for roles that can only view participants: no Edit button */
+  canEdit?: boolean
 }
 
 /** Waits for the dropdown choices, so saved values show as selected when the form opens. */
@@ -26,10 +29,13 @@ export function EnrollmentFields(props: Props) {
   return <Form {...props} av={av} />
 }
 
-function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: Props & { av: ReturnType<typeof useAllowedValues> }) {
-  const { register, control, handleSubmit, watch, setValue, formState: { errors, isSubmitting, isDirty } } =
+function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av, canEdit = true }: Props & { av: ReturnType<typeof useAllowedValues> }) {
+  const { register, control, handleSubmit, watch, setValue, reset, formState: { errors, isSubmitting, isDirty } } =
     useForm<EnrollmentForm>({ resolver: zodResolver(enrollmentSchema), defaultValues: defaults })
   const t = useT()
+  // An enrolled participant opens for reading; Edit turns the fields into the form. Enrolling someone new starts in the form.
+  const rm = useReadMode(mode === 'new')
+  const reading = !rm.editing
   const site = watch('site_id'), status = watch('status'), consent = watch('consent_given')
   const { guard, allow } = useUnsavedChanges(isDirty && !isSubmitting)
   // Saving may move to another page; let that through, then guard again if the save didn't succeed.
@@ -45,8 +51,10 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: P
   const statusOptions = mode === 'new' ? av.options('enrollment_status').filter(o => o.value === 'active') : av.options('enrollment_status')
 
   return (
-    <form noValidate onSubmit={handleSubmit(submit)} className="space-y-4">
+    <form noValidate onSubmit={handleSubmit(submit)} ref={rm.root as unknown as React.RefObject<HTMLFormElement>} data-readmode={reading ? '' : undefined} className="space-y-4">
       {guard}
+      {mode === 'edit' && reading && <div className="flex justify-end"><EditButton show={canEdit} onEdit={rm.edit} /></div>}
+      <fieldset disabled={reading} className="contents">
       <Section title={t('form.participant')}>
         <Field label={t('f.fullName')} required error={e('full_name')}><Input autoComplete="off" aria-invalid={!!e('full_name')} {...register('full_name')} /></Field>
         <Field label={t('f.externalId')} hint={t('f.externalIdHint')} error={e('external_id')}><Input {...register('external_id')} /></Field>
@@ -91,14 +99,16 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av }: P
           <Field label={t('f.consentOn')} required error={e('consent_on')}><Input type="date" aria-invalid={!!e('consent_on')} {...register('consent_on')} /></Field>
         </>}
       </Section>
+      </fieldset>
 
       {Object.keys(errors).length > 0 && <Notice kind="error">{t('form.fix')}</Notice>}
       {error && <Notice kind="error">{t('form.saveError', { msg: error })}</Notice>}
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+      {!reading && <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         <Button type="submit" disabled={isSubmitting || (mode === 'edit' && !isDirty)}>
           {isSubmitting ? t('form.saving') : mode === 'new' ? t('form.enroll') : t('form.save')}
         </Button>
-      </div>
+        {mode === 'edit' && <Button type="button" variant="quiet" onClick={() => { reset(defaults); rm.view() }}>{t('common.cancel')}</Button>}
+      </div>}
     </form>
   )
 }

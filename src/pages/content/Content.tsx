@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useSession } from '../../lib/session'
@@ -267,7 +268,7 @@ export function ContentDetail() {
       </section>
       <AuditInfo row={item} />
       <RecordPanel open={editing} onClose={() => setEditing(false)} title={item.title}>
-        {editing && <ItemForm item={item} data={d} canEdit={canEdit} onDone={() => { setEditing(false); setMsg({ kind: 'success', text: t('cnt.saved') }) }} onCancel={() => setEditing(false)} />}
+        {editing && <ItemForm startEditing item={item} data={d} canEdit={canEdit} onDone={() => { setEditing(false); setMsg({ kind: 'success', text: t('cnt.saved') }) }} onCancel={() => setEditing(false)} />}
       </RecordPanel>
     </div>
   )
@@ -323,14 +324,16 @@ function ShareForm({ item, rows, data: d, enr, onDone, onFail }: { item: Item; r
 
 type IForm = { title: string; content_type: string; language: string; program_id: string; subject_id: string; version: string; released_on: string; url: string }
 
-function ItemForm({ item, data: d, canEdit, onDone, onCancel }: { item: Item | null; data: ReturnType<typeof useContentData>; canEdit: boolean; onDone: (id: string, isNew: boolean) => void; onCancel: () => void }) {
+function ItemForm({ item, data: d, canEdit, onDone, onCancel, startEditing }: { item: Item | null; data: ReturnType<typeof useContentData>; canEdit: boolean; startEditing?: boolean; onDone: (id: string, isNew: boolean) => void; onCancel: () => void }) {
   const t = useT()
+  const rm = useReadMode(!item || !!startEditing)
+  const editable = canEdit && rm.editing
   const start: IForm = { title: item?.title ?? '', content_type: item?.content_type ?? '', language: item?.language ?? '', program_id: item?.program_id ?? '', subject_id: item?.subject_id ?? '', version: item?.version ?? '', released_on: item?.released_on ?? '', url: item?.url ?? '' }
   const [f, setF] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const { allow } = useUnsavedChanges(canEdit && JSON.stringify(f) !== JSON.stringify(start))
+  const { allow } = useUnsavedChanges(editable && JSON.stringify(f) !== JSON.stringify(start))
   const check = (k: keyof IForm, v: IForm) => {
     if (k === 'title') return v.title.trim() ? '' : 'cnt.v.title'
     if (k === 'content_type') return v.content_type ? '' : 'cnt.v.type'
@@ -355,10 +358,10 @@ function ItemForm({ item, data: d, canEdit, onDone, onCancel }: { item: Item | n
     } catch (x: any) { allow(false); setErr(t('adm.saveError', { msg: x.message ?? String(x) })) } finally { setBusy(false) }
   }
   return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-bold">{item ? t('cnt.edit') : t('nav.addContent')}</h2>
+    <div ref={rm.root} data-readmode={!editable ? '' : undefined} className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-bold">{item ? (rm.editing ? t('cnt.edit') : t('read.details')) : t('nav.addContent')}</h2><EditButton show={canEdit && !rm.editing} onEdit={rm.edit} /></div>
       {err && <Notice kind="error">{err}</Notice>}
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <legend className="sr-only">{t('cnt.item')}</legend>
         <Field label={t('cnt.titleLabel')} required error={e('title')}><Input aria-invalid={!!e('title')} value={f.title} onChange={ev => set('title')(ev.target.value)} onBlur={blur('title')} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -372,7 +375,7 @@ function ItemForm({ item, data: d, canEdit, onDone, onCancel }: { item: Item | n
         <Field label={t('cnt.link')} hint={t('cnt.linkHint')} error={e('url')}><Input type="url" inputMode="url" aria-invalid={!!e('url')} value={f.url} onChange={ev => set('url')(ev.target.value)} onBlur={blur('url')} /></Field>
       </fieldset>
       {item && <AuditInfo row={item} />}
-      {canEdit && <div className="flex gap-3"><Button onClick={save} disabled={busy}>{busy ? t('common.saving') : item ? t('stf.saveChanges') : t('cnt.save')}</Button><Button variant="quiet" onClick={onCancel}>{t('common.cancel')}</Button></div>}
+      {editable && <div className="flex gap-3"><Button onClick={save} disabled={busy}>{busy ? t('common.saving') : item ? t('stf.saveChanges') : t('cnt.save')}</Button><Button variant="quiet" onClick={item && !startEditing ? () => { setF(start); setErrors({}); setErr(null); rm.view() } : onCancel}>{t('common.cancel')}</Button></div>}
     </div>
   )
 }

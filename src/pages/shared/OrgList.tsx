@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { ChevronRight } from 'lucide-react'
 import { useSession } from '../../lib/session'
 import { useAllowedValues } from '../../lib/data'
@@ -142,13 +143,15 @@ function OrgForm({ org, role, canEdit, av, clientId, names, addLabel, onDone, on
   onDone: (name: string, isNew: boolean) => void; onCancel: () => void
 }) {
   const t = useT()
+  const rm = useReadMode(!org)
+  const editable = canEdit && rm.editing
   const start: Form = { name: org?.name ?? '', org_type: org?.org_type ?? 'company', roles: org?.roles ?? (role ? [role] : []), sector: org?.sector ?? '', status: org?.status ?? 'active' }
   const [f, setF] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const dirty = JSON.stringify(f) !== JSON.stringify(start)
-  const { allow } = useUnsavedChanges(canEdit && dirty)
+  const { allow } = useUnsavedChanges(editable && dirty)
   const check = (k: keyof Form, v: Form) => {
     if (k === 'name') return !v.name.trim() ? 'v.name' : names.some(n => n.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'org.exists' : ''
     if (k === 'roles') return v.roles.length ? '' : 'org.pickRole'
@@ -174,10 +177,10 @@ function OrgForm({ org, role, canEdit, av, clientId, names, addLabel, onDone, on
   }
 
   return (
-    <div className="space-y-4" data-org-form>
-      <h2 className="text-xl font-bold">{org ? org.name : addLabel}</h2>
+    <div ref={rm.root} data-readmode={!editable ? '' : undefined} className="space-y-4" data-org-form>
+      <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-bold">{org ? org.name : addLabel}</h2><EditButton show={canEdit && !rm.editing} onEdit={rm.edit} /></div>
       {err && <Notice kind="error">{err}</Notice>}
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <Field label={t('adm.name')} required error={errors.name ? t(errors.name) : undefined}>
           <Input aria-invalid={!!errors.name} value={f.name} onChange={e => set('name', e.target.value)} onBlur={blur('name')} />
         </Field>
@@ -200,10 +203,10 @@ function OrgForm({ org, role, canEdit, av, clientId, names, addLabel, onDone, on
         <Segmented name="org-status" label={t('f.status')} value={f.status} onChange={v => set('status', v)} options={av.options('org_status')} />
       </fieldset>
       {org && <AuditInfo row={org} />}
-      {canEdit && (
+      {editable && (
         <div className="flex gap-3">
           <Button onClick={save} disabled={busy}>{busy ? t('common.saving') : org ? t('stf.saveChanges') : t('org.save')}</Button>
-          <Button variant="quiet" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="quiet" onClick={org ? () => { setF(start); setErrors({}); setErr(null); rm.view() } : onCancel}>{t('common.cancel')}</Button>
         </div>
       )}
     </div>

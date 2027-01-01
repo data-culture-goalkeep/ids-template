@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useSession } from '../../lib/session'
@@ -195,6 +196,8 @@ type Form = { interaction_type: string; occurred_on: string; staff_id: string; p
 
 function VisitForm({ visit, data: d, canEdit, onDone, onCancel }: { visit: Visit | null; data: ReturnType<typeof useVisitData>; canEdit: boolean; onDone: (isNew: boolean) => void; onCancel: () => void }) {
   const t = useT()
+  const rm = useReadMode(!visit)
+  const editable = canEdit && rm.editing
   const start: Form = {
     interaction_type: visit?.interaction_type ?? '', occurred_on: visit?.occurred_on ?? todayIso(), staff_id: visit?.staff_id ?? d.me,
     person_id: visit?.person_id ?? '', site_id: visit?.site_id ?? '', headcount: visit?.headcount != null ? String(visit.headcount) : '',
@@ -204,7 +207,7 @@ function VisitForm({ visit, data: d, canEdit, onDone, onCancel }: { visit: Visit
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const { allow } = useUnsavedChanges(canEdit && JSON.stringify(f) !== JSON.stringify(start))
+  const { allow } = useUnsavedChanges(editable && JSON.stringify(f) !== JSON.stringify(start))
   const aboutPerson = PERSON_TYPES.includes(f.interaction_type)
   const group = GROUP_TYPES.includes(f.interaction_type)
   const check = (k: keyof Form, v: Form): string => {
@@ -242,10 +245,10 @@ function VisitForm({ visit, data: d, canEdit, onDone, onCancel }: { visit: Visit
 
   const sites = d.setup.data?.sites ?? []
   return (
-    <div className="space-y-4" data-visit-form>
-      <h2 className="text-xl font-bold">{visit ? t('vis.editTitle') : t('nav.addVisit')}</h2>
+    <div ref={rm.root} data-readmode={!editable ? '' : undefined} className="space-y-4" data-visit-form>
+      <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-bold">{visit ? (rm.editing ? t('vis.editTitle') : t('read.details')) : t('nav.addVisit')}</h2><EditButton show={canEdit && !rm.editing} onEdit={rm.edit} /></div>
       {err && <Notice kind="error">{err}</Notice>}
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <legend className="sr-only">{t('vis.what')}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('vis.type')} required error={e('interaction_type')}>
@@ -277,7 +280,7 @@ function VisitForm({ visit, data: d, canEdit, onDone, onCancel }: { visit: Visit
           )}
         </div>
       </fieldset>
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <legend className="sr-only">{t('vis.what')}</legend>
         <h3 className="text-base font-semibold">{t('vis.what')}</h3>
         <Field label={t('vis.topics')} required error={e('topics')} hint={t('vis.topicsHint')}>
@@ -287,10 +290,10 @@ function VisitForm({ visit, data: d, canEdit, onDone, onCancel }: { visit: Visit
         <Field label={t('vis.actions')} hint={t('vis.actionsHint')}><Textarea value={f.actions} onChange={ev => set('actions')(ev.target.value)} /></Field>
       </fieldset>
       {visit && <AuditInfo row={visit} />}
-      {canEdit && (
+      {editable && (
         <div className="sticky bottom-0 -mx-1 flex gap-3 bg-paper/95 px-1 py-3 backdrop-blur">
           <Button onClick={save} disabled={busy}>{busy ? t('common.saving') : visit ? t('stf.saveChanges') : t('vis.save')}</Button>
-          <Button variant="quiet" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="quiet" onClick={visit ? () => { setF(start); setErrors({}); setErr(null); rm.view() } : onCancel}>{t('common.cancel')}</Button>
         </div>
       )}
     </div>

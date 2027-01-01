@@ -132,7 +132,7 @@ def lab(pg, name):
 
 def ok(name, cond): checks.append((name, bool(cond)))
 
-srv = subprocess.Popen(['npx', 'vite', 'preview', '--outDir', dist, '--port', str(port), '--strictPort'], cwd=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+srv = subprocess.Popen(['npx', 'vite', 'preview', '--outDir', dist, '--port', str(port), '--strictPort', '--bypass-lock'], cwd=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 import atexit, os, signal; atexit.register(lambda: os.killpg(srv.pid, signal.SIGTERM))
 for _ in range(60):
     try: urllib.request.urlopen(f'http://localhost:{port}/', timeout=1); break
@@ -218,7 +218,7 @@ with sync_playwright() as pw:
     if mode == 'online':
         # Menu and session list (desktop)
         ctx, pg = page(1280, 900); pg.goto(base + '/sessions'); pg.wait_for_selector('table tbody tr', timeout=15000)
-        ok('menu: twelve modules plus Admin in the left menu', pg.locator('[data-sidebar="sidebar"] nav a').count() == 13)
+        ok('menu: ten entries plus Admin in the left menu (Case work and Resources each join two modules)', pg.locator('[data-sidebar="sidebar"] nav a').count() == 11)
         ok('menu: current module highlighted', pg.locator('[data-sidebar="sidebar"] nav a[aria-current=page]').inner_text().strip() == 'Sessions & attendance')
         ok('sessions: list shows the class sessions', pg.locator('table tbody tr').count() == 3)
         ok('sessions: attendance column', re.search(r'\d+ of \d+ there', pg.locator('table tbody').inner_text()) is not None)
@@ -402,6 +402,12 @@ with sync_playwright() as pw:
         absent_li = pg.locator(f'section[aria-labelledby=roster-h] input[name="m-{ABSENT_KID}"][value=absent]')
         ok('edit session: saved marks shown', absent_li.is_checked())
         ok('edit session: class locked', lab(pg, 'Class').is_disabled())
+        ok('read mode: a saved session opens for reading', pg.locator('button[data-edit]').count() == 1 and pg.get_by_role('button', name='Save session').count() == 0 and pg.locator('form[data-readmode]').count() == 1)
+        pg.set_viewport_size({'width': 360, 'height': 780}); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/mod_read_session_360.png', full_page=True)
+        ok('read mode: no sideways scroll on a phone', pg.evaluate('document.documentElement.scrollWidth') <= 361)
+        pg.set_viewport_size({'width': 1280, 'height': 900}); pg.wait_for_timeout(200)
+        pg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
+        ok('read mode: Edit shows the form with Save', pg.get_by_role('button', name='Save session').count() == 1 and pg.locator('form[data-readmode]').count() == 0)
         pg.locator(f'input[name="m-{ABSENT_KID}"][value=late]').locator('xpath=..').click()
         writes.clear(); bodies.clear(); pg.get_by_role('button', name='Save session').click(); pg.wait_for_url(re.compile(r'/sessions\?'), timeout=10000)
         ok('edit session: updates session and only the changed mark', sorted(writes) == [('PATCH', 'attendance'), ('PATCH', 'session')])
@@ -453,7 +459,7 @@ with sync_playwright() as pw:
         ok('phone: left menu hidden', pg.locator('[data-sidebar="sidebar"]').count() == 0)
         pg.screenshot(path='/tmp/mod_roster_phone.png')
         pg.get_by_role('button', name='Open menu').click(); pg.wait_for_selector('[data-mobile=true] nav a')
-        ok('phone: drawer lists modules', pg.locator('[data-mobile=true] nav a').count() == 13)
+        ok('phone: drawer lists modules', pg.locator('[data-mobile=true] nav a').count() == 11)
         pg.screenshot(path='/tmp/mod_drawer_phone.png')
         pg.locator('[data-mobile=true] nav a', has_text='Assessments').click(); pg.wait_for_url(re.compile('/assessments$'))
         pg.wait_for_selector('main ul li a'); pg.wait_for_timeout(500); ok('phone: drawer closes after choosing', pg.locator('[data-mobile=true]').count() == 0)
@@ -496,6 +502,8 @@ with sync_playwright() as pw:
         ok('new case: saved with summary and first follow-up booked', cs_['person_id'] == kids[2] and cs_['attributes']['summary'].startswith('Father') and len(fu_) == 1)
         pg.wait_for_selector('text=Case opened.'); ok('new case: opens on its page', pg.locator('h1').inner_text().strip() == kid3['person_pii']['full_name'])
         pg.goto(base + f'/cases/{CASE_OVERDUE}'); pg.wait_for_selector('text=Follow-ups')
+        ok('read mode: case risk, status and owner show as text until Edit', pg.locator('section[aria-labelledby=sum-h] dl').count() == 1 and pg.get_by_role('button', name='Update', exact=True).count() == 0)
+        pg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         pg.get_by_label(re.compile('^Case owner')).click(); pg.wait_for_selector('[cmdk-item]')
         ok('case: System account not offered as owner', pg.locator('[cmdk-item]', has_text='System').count() == 0 and pg.locator('[cmdk-item]').count() == 2)
         pg.locator('[cmdk-item]', has_text='Swapneel').click()
@@ -511,7 +519,7 @@ with sync_playwright() as pw:
         bodies.clear(); pg.get_by_role('button', name='Save follow-up').click(); pg.wait_for_selector('text=Follow-up saved.')
         kinds = sorted((b_[0], b_[1]) for b_ in bodies)
         ok('follow-up: fills in the planned one, books the next, moves case to in progress', kinds == [('PATCH', 'case'), ('PATCH', 'follow_up'), ('POST', 'follow_up')])
-        ok('case: status control follows the saved case', lab(pg, 'Status').input_value() == 'in_progress')
+        ok('case: status follows the saved case', 'in progress' in pg.locator('section[aria-labelledby=sum-h] dl').inner_text().lower())
         pg.screenshot(path='/tmp/mod_case_detail.png', full_page=True)
         pg.get_by_role('button', name='Close case').click(); pg.get_by_role('button', name='Close this case').click(); pg.wait_for_timeout(300)
         ok('close: needs how it ended and a note', pg.locator('text=Choose how the case ended.').count() == 1)
@@ -650,7 +658,7 @@ with sync_playwright() as pw:
         # Role without Assessments
         FLAGS['education'] = 'hidden'
         ctx, pg = page(1280, 900); pg.goto(base + '/assessments'); pg.wait_for_selector('[data-sidebar="sidebar"] nav a', timeout=15000); pg.wait_for_timeout(500)
-        ok('access: hidden module left out of the menu', pg.locator('[data-sidebar="sidebar"] nav a').count() == 12)
+        ok('access: hidden module left out of the menu', pg.locator('[data-sidebar="sidebar"] nav a').count() == 10)
         ok('access: hidden module page explains', pg.locator('text=Your role doesn’t include this module').count() == 1)
         FLAGS['education'] = 'read_only'
         pg.goto(base + f'/assessments/{MID}/{kids[0]}?class={CLS}'); pg.wait_for_selector('fieldset')
@@ -780,6 +788,8 @@ with sync_playwright() as pw:
         pg.locator('main table tbody tr', has_text='Sahyadri Education Foundation').get_by_role('button').first.click(); pg.wait_for_selector('[role=dialog] h2')
         dlg = pg.get_by_role('dialog')
         ok('org panel: roles are ticked, several allowed', dlg.locator('input[type=checkbox]').count() >= 6)
+        ok('read mode: organization opens for reading', dlg.locator('[data-readmode]').count() == 1 and dlg.get_by_role('button', name='Save changes').count() == 0)
+        dlg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         dlg.get_by_label('Employer', exact=True).check(); bodies.clear(); dlg.get_by_role('button', name='Save changes').click(); pg.wait_for_timeout(800)
         orb = [r for b_ in bodies if b_[1] == 'organisation' for r in (b_[2] if isinstance(b_[2], list) else [b_[2]])]
         ok('org panel: saved with both roles', orb and 'employer' in orb[0]['roles'] and len(orb[0]['roles']) >= 2)
@@ -793,7 +803,7 @@ with sync_playwright() as pw:
         # Correct a row of stock history
         ctx, pg = page(1280, 900); pg.goto(base + '/stock'); pg.wait_for_selector('section[aria-labelledby=moves-h] table tbody tr', timeout=15000)
         pg.locator('section[aria-labelledby=moves-h] table tbody tr a').first.click(); pg.wait_for_url(re.compile(r'/stock/changes/'), timeout=10000)
-        pg.wait_for_selector('h1')
+        pg.wait_for_selector('h1'); pg.wait_for_timeout(500)
         ok('stock change: opens a correction form', pg.locator('h1', has_text='Correct:').count() == 1)
         pg.get_by_label('How many').fill('0'); pg.get_by_role('button', name='Save changes').click(); pg.wait_for_timeout(200)
         ok('stock change: quantity checked', pg.locator('[aria-invalid=true]').count() == 1)
@@ -823,6 +833,11 @@ with sync_playwright() as pw:
         # Visits & meetings
         ctx, pg = page(1280, 900); pg.goto(base + '/visits'); pg.wait_for_selector('main table tbody tr', timeout=15000)
         ok('browser tab: IDS and the module name', pg.title() == 'IDS · Visits')
+        heads = [x.strip() for x in pg.locator('[data-sidebar="group-label"]').all_inner_texts()]
+        ok('menu: grouped by theory-of-change stage', heads[:4] == ['Reach', 'Inputs and activities', 'Outcomes and impact', 'Feedback'])
+        ok('menu: Case work joins cases and visits', pg.locator('header nav a', has_text='Cases').count() == 1 and pg.locator('header nav a', has_text='Visits').count() == 1 and 'Case work' in pg.locator('header').inner_text())
+        items = [x.strip() for x in pg.locator('[data-sidebar="menu-button"]').all_inner_texts()]
+        ok('menu: order follows the theory of change', items.index('Participants') < items.index('Case work') < items.index('Assessments') < items.index('Feedback & complaints') and 'Resources' in items and 'Visits & meetings' not in items)
         ok('visits: list with filters and count', pg.locator('main table tbody tr').count() == 2 and pg.locator('text=Showing 2 of 2').count() == 1)
         ok('visits: schools not visited flagged', pg.locator('text=Not visited for 30 days or more').count() == 1)
         pg.get_by_role('button', name='Log a visit').click(); pg.wait_for_selector('[role=dialog] h2')
@@ -847,6 +862,12 @@ with sync_playwright() as pw:
         pg.wait_for_selector('text=oldest waiting', timeout=10000); body_ = pg.locator('body').inner_text(); ok('feedback: high priority and waiting time stand out', re.search(r'oldest waiting (19|20|21) days', body_) and 'high priority' in body_)
         pg.locator('main table tbody tr').first.get_by_role('link').click(); pg.wait_for_selector('[role=dialog] h2')
         dlg = pg.get_by_role('dialog')
+        ok('read mode: feedback opens for reading', dlg.locator('fieldset[disabled]').count() >= 1 and dlg.get_by_role('button', name='Save changes').count() == 0)
+        pg.screenshot(path='/tmp/mod_read_feedback.png')
+        dlg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
+        dlg.get_by_role('button', name='Cancel').click(); pg.wait_for_timeout(200)
+        ok('read mode: Cancel goes back to reading, panel stays open', dlg.locator('button[data-edit]').count() == 1 and pg.get_by_role('dialog').count() == 1)
+        dlg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         dlg.get_by_text('Resolved', exact=True).click()
         ok('feedback: resolving asks when and what was done', dlg.get_by_label(re.compile(r'^Resolved on')).input_value() == today.isoformat() and dlg.get_by_label(re.compile(r'^What was done')).count() == 1)
         dlg.get_by_role('button', name='Save changes').click(); pg.wait_for_timeout(300)

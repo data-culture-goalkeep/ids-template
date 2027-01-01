@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { fmtDate, useAllowedValues, useSetup } from '../../lib/data'
@@ -153,11 +154,14 @@ function Assignments({ m, canEdit, av, setup, subjects, onDone, onFail }: { m: S
 function Details({ m, canEdit, canLink, sites, users, gender, onDone, onFail }: { m: StaffMember; canEdit: boolean; canLink: boolean; sites: { id: string; name: string }[]
   users: StaffUser[]; gender: { value: string; label: string }[]; onDone: () => void; onFail: (x: unknown) => void }) {
   const t = useT()
-  const [f, setF] = useState<StaffForm & { status: string; left_on: string }>({ full_name: m.name, phone: m.phone ?? '', email: m.email ?? '', gender: m.person.gender ?? '',
+  const rm = useReadMode(false)
+  const editable = canEdit && rm.editing
+  const blank = () => ({ full_name: m.name, phone: m.phone ?? '', email: m.email ?? '', gender: m.person.gender ?? '',
     site_id: m.person.site_id ?? '', joined_on: m.enrollment.enrolled_on ?? '', user_id: m.user?.id ?? '', status: m.enrollment.status, left_on: m.enrollment.exited_on ?? todayIso() })
+  const [f, setF] = useState<StaffForm & { status: string; left_on: string }>(blank)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const { bind, saved } = useUnsavedForm(canEdit)
+  const { bind, saved } = useUnsavedForm(editable)
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }))
   const e = (k: string) => errors[k] ? t(errors[k]) : undefined
   async function save() {
@@ -167,18 +171,20 @@ function Details({ m, canEdit, canLink, sites, users, gender, onDone, onFail }: 
     if (f.status !== 'active' && f.left_on < f.joined_on) errs.left_on = 'v.endBeforeStart'
     setErrors(errs); if (Object.keys(errs).length) return
     setBusy(true)
-    try { await updateStaff(m, f); saved(); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
+    try { await updateStaff(m, f); saved(); rm.view(); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
   }
   return (
-    <div {...bind} className="space-y-4">
-      <fieldset disabled={!canEdit || busy} className="space-y-4">
+    <div {...bind} ref={rm.root} data-readmode={!editable ? '' : undefined} className="space-y-4">
+      <div className="flex justify-end"><EditButton show={canEdit && !rm.editing} onEdit={rm.edit} /></div>
+      <fieldset disabled={!editable || busy} className="space-y-4">
         <StaffFields f={f} set={set} e={e} sites={sites} users={users} gender={gender} canLink={canLink} />
         <Section title={t('stf.stillHere')}>
           <Field label={t('f.status')}><Select value={f.status} options={[{ value: 'active', label: t('stf.active') }, { value: 'exited', label: t('stf.left') }]} onChange={ev => set('status')(ev.target.value)} /></Field>
           {f.status !== 'active' && <Field label={t('stf.leftOn')} hint={m.current.length ? t('stf.leftHint', { n: m.current.length }) : undefined} error={e('left_on')}><Input type="date" max={todayIso()} value={f.left_on} onChange={ev => set('left_on')(ev.target.value)} /></Field>}
         </Section>
       </fieldset>
-      {canEdit && <Button onClick={save} disabled={busy}>{busy ? t('common.saving') : t('stf.saveChanges')}</Button>}
+      {editable && <div className="flex gap-3"><Button onClick={save} disabled={busy}>{busy ? t('common.saving') : t('stf.saveChanges')}</Button>
+        <Button variant="quiet" onClick={() => { saved(); setF(blank()); setErrors({}); rm.view() }}>{t('common.cancel')}</Button></div>}
     </div>
   )
 }

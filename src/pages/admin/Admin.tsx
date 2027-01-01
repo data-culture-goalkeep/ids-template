@@ -14,6 +14,7 @@ import { AdminLists } from './AdminLists'
 import { useMoreAdmin } from './more'
 import { UsersAdmin } from './UsersAdmin'
 import { useModules } from '../Layout'
+import { BookOpen, Footprints, HeartHandshake, Package, type LucideIcon } from 'lucide-react'
 
 export type Section = { id: string; group: string; label: string; render: (canEdit: boolean) => ReactNode }
 
@@ -34,7 +35,9 @@ export function Admin() {
   const settings = sections.filter(s => s.group !== GENERAL)
   const current = settings.find(s => s.id === section) ?? settings[0]
   const groups = [...new Set(settings.map(s => s.group))]
-  const icon = (g: string) => modules.find(m => m.title === g)?.icon
+  // Cases and Visits share the Case work menu entry, and Content and Stock share Resources, but keep their own settings groups.
+  const joined: Record<string, LucideIcon> = { [t('mod.cases')]: HeartHandshake, [t('mod.visits')]: Footprints, [t('mod.stock')]: Package, [t('mod.content')]: BookOpen }
+  const icon = (g: string) => modules.find(m => m.title === g)?.icon ?? joined[g]
   return (
     <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
       {/* Section menu: on wide screens, module names head a group of links; on phones, a lookup */}

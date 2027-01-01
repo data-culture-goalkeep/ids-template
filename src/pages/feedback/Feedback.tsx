@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useSession } from '../../lib/session'
@@ -184,6 +185,8 @@ type Form = { feedback_type: string; received: string; person_id: string; site_i
 
 function FeedbackForm({ row, data: d, canEdit, onDone, onCancel }: { row: FeedbackRow | null; data: ReturnType<typeof useFeedbackData>; canEdit: boolean; onDone: (isNew: boolean) => void; onCancel: () => void }) {
   const t = useT()
+  const rm = useReadMode(!row)
+  const editable = canEdit && rm.editing
   const start: Form = {
     feedback_type: row?.feedback_type ?? 'complaint', received: row?.submitted_at.slice(0, 10) ?? todayIso(), person_id: row?.person_id ?? '', site_id: row?.site_id ?? '',
     channel: row?.attributes?.channel ?? '', details: row?.details ?? '', rating: row?.rating != null ? String(row.rating) : '', priority: row?.priority ?? 'medium',
@@ -193,7 +196,7 @@ function FeedbackForm({ row, data: d, canEdit, onDone, onCancel }: { row: Feedba
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const { allow } = useUnsavedChanges(canEdit && JSON.stringify(f) !== JSON.stringify(start))
+  const { allow } = useUnsavedChanges(editable && JSON.stringify(f) !== JSON.stringify(start))
   const survey = f.feedback_type === 'survey_response'
   const closing = !OPEN.includes(f.status)
   const check = (k: keyof Form, v: Form): string => {
@@ -235,10 +238,10 @@ function FeedbackForm({ row, data: d, canEdit, onDone, onCancel }: { row: Feedba
   }
 
   return (
-    <div className="space-y-4" data-fb-form>
-      <h2 className="text-xl font-bold">{row ? d.av.label('feedback_type', row.feedback_type) : t('nav.addFeedback')}</h2>
+    <div ref={rm.root} data-readmode={!editable ? '' : undefined} className="space-y-4" data-fb-form>
+      <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-bold">{row ? d.av.label('feedback_type', row.feedback_type) : t('nav.addFeedback')}</h2><EditButton show={canEdit && !rm.editing} onEdit={rm.edit} /></div>
       {err && <Notice kind="error">{err}</Notice>}
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <legend className="sr-only">{t('fb.whatSaid')}</legend>
         <Segmented name="fb-type" label={t('fb.type')} value={f.feedback_type} onChange={set('feedback_type')} options={d.av.options('feedback_type')} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -268,7 +271,7 @@ function FeedbackForm({ row, data: d, canEdit, onDone, onCancel }: { row: Feedba
           </div>
         )}
       </fieldset>
-      <fieldset disabled={!canEdit || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border border-line bg-white p-4">
         <legend className="sr-only">{t('fb.followThrough')}</legend>
         <h3 className="text-base font-semibold">{t('fb.followThrough')}</h3>
         <Segmented name="fb-status" label={t('f.status')} value={f.status} onChange={set('status')} options={d.av.options('feedback_status')} />
@@ -282,10 +285,10 @@ function FeedbackForm({ row, data: d, canEdit, onDone, onCancel }: { row: Feedba
         </>}
       </fieldset>
       {row && <AuditInfo row={row} />}
-      {canEdit && (
+      {editable && (
         <div className="sticky bottom-0 -mx-1 flex gap-3 bg-paper/95 px-1 py-3 backdrop-blur">
           <Button onClick={save} disabled={busy}>{busy ? t('common.saving') : row ? t('stf.saveChanges') : t('fb.save')}</Button>
-          <Button variant="quiet" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="quiet" onClick={row ? () => { setF(start); setErrors({}); setErr(null); rm.view() } : onCancel}>{t('common.cancel')}</Button>
         </div>
       )}
     </div>

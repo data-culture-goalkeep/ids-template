@@ -128,3 +128,12 @@ Each prints PASS/FAIL lines and exits non-zero on a failure. Set `CHROME=/path/t
 ## Picking this up on a new Claude account
 
 See `docs/NEW_ACCOUNT.md` for the connections needed and a starting prompt.
+
+## Read mode and module order (January 2027, on staging)
+
+- Saved records open for reading (participants, sessions, visits, feedback, organizations, content, staff, case status).
+  Edit turns the fields into the form with Save; Cancel puts back what was saved. New records start in the form.
+  Use `useReadMode` and `EditButton` from `src/components/ReadMode.tsx`; read-mode styling is `[data-readmode]` in `src/index.css`.
+- The menu follows a theory of change: Reach (Participants); Inputs and activities (Staff, Grants, Resources, Sessions,
+  Case work); Outcomes and impact (Assessments, Jobs, Indicators); Feedback. Case work joins Cases and Visits, and Resources
+  joins Content and Stock. Each part keeps its own module access (`key` on a tab in `src/pages/modules.ts`).

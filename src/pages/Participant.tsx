@@ -12,6 +12,7 @@ import { Badge, Notice } from '../components/ui'
 import { OFFLINE, useHasSynced } from '../lib/powersync'
 import { loadParticipantLocal } from '../lib/local'
 import { AuditInfo } from '../components/AuditInfo'
+import { useModuleAccess } from '../lib/modules'
 
 async function loadParticipant(personId: string) {
   if (OFFLINE) return loadParticipantLocal(personId)
@@ -42,6 +43,7 @@ export function Participant({ personId: given, inPanel }: { personId?: string; i
   const setup = useSetup(appUser?.client_id)
   const av = useAllowedValues(['enrollment_status', 'enrollment_stage'], lang)
   const qc = useQueryClient()
+  const { access } = useModuleAccess()
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(params.get('saved'))
   // Re-read the device copy once the first download finishes, so a page opened mid-download fills in.
@@ -79,7 +81,7 @@ export function Participant({ personId: given, inPanel }: { personId?: string; i
       {saved && <Notice kind="success">{saved === 'new' ? t('person.savedNew') : t('person.saved')}</Notice>}
 
       {defaults && existing ? (
-        <EnrollmentFields key={JSON.stringify(defaults)} mode="edit" defaults={defaults} sites={setup.data!.sites} cohorts={setup.data!.cohorts} yearId={year.id} error={error}
+        <EnrollmentFields key={JSON.stringify(defaults)} mode="edit" canEdit={access('core') === 'editable'} defaults={defaults} sites={setup.data!.sites} cohorts={setup.data!.cohorts} yearId={year.id} error={error}
           onSubmit={async v => {
             setError(null); setSaved(null)
             try {

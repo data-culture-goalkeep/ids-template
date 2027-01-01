@@ -62,3 +62,14 @@ h1, h2 { font-family: var(--font-display); }
 header :focus-visible, [data-tone=dark] :focus-visible { outline-color: var(--color-marigold); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 [cmdk-input]:focus-visible { outline: none; }
+
+/* Read mode (components/ReadMode.tsx): a saved record's disabled fields read as text, not as greyed-out inputs. */
+[data-readmode] fieldset:disabled :is(input, textarea, select, button[role=combobox]) {
+  border-color: transparent; background: transparent; box-shadow: none; padding-left: 0; cursor: default; color: var(--color-ink); opacity: 1; -webkit-text-fill-color: var(--color-ink);
+}
+[data-readmode] fieldset:disabled textarea { resize: none; }
+[data-readmode] fieldset:disabled .opacity-60, [data-readmode] .opacity-60:has(> select:disabled) { opacity: 1; }
+[data-readmode] fieldset:disabled select + svg, [data-readmode] fieldset:disabled button[role=combobox] svg { display: none; }
+[data-readmode] fieldset:disabled input::-webkit-calendar-picker-indicator { display: none; }
+[data-readmode] fieldset:disabled input::placeholder, [data-readmode] fieldset:disabled textarea::placeholder { color: transparent; }
+[data-readmode] fieldset:disabled label.opacity-60, [data-readmode] fieldset:disabled .cursor-not-allowed { cursor: default; }

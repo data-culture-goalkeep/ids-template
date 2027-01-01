@@ -11,34 +11,47 @@ import { SyncStatus } from '../components/SyncStatus'
 import { track } from '../lib/analytics'
 import { Select } from '../components/ui'
 import { useModuleAccess, type ModuleKey } from '../lib/modules'
-import { MORE_MODULES } from './modules'
+import { CASEWORK, MORE_MODULES, OUTCOME_MODULES } from './modules'
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu,
   SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, useSidebar,
 } from '@/components/shadcn/sidebar'
 
-export type Mod = { key: ModuleKey; path: string; icon: LucideIcon; title: string; tabs: Tab[]; group?: 'admin' }
-/** A header tab. `match` marks it current for other paths too (the Admin settings tab covers every settings page). */
-export type Tab = { to: string; label: string; end?: boolean; match?: RegExp }
+/**
+ * A menu entry. `keys` and `paths` let one entry hold several access-controlled parts (Case work = cases + visits);
+ * `stage` places it under its theory-of-change heading in the menu; `tabKey` names it in the browser tab.
+ */
+export type Stage = 'reach' | 'activities' | 'outcomes' | 'listening'
+export type Mod = { key: ModuleKey; path: string; icon: LucideIcon; title: string; tabs: Tab[]; group?: 'admin'; keys?: ModuleKey[]; paths?: string[]; stage?: Stage; tabKey?: string }
+/** A header tab. `match` marks it current for other paths too (the Admin settings tab covers every settings page). `key` hides it from roles without that part. */
+export type Tab = { to: string; label: string; end?: boolean; match?: RegExp; key?: ModuleKey }
 
-/** The app's modules in menu order. Each module's own pages show as numbered tabs under the header. */
+/**
+ * The app's modules in menu order, following a program's theory of change: who it reaches, what goes in and what is
+ * done, then what changes (outcomes and impact), then what people say about it. Each module's own pages show as tabs.
+ */
 export function useModules(): Mod[] {
   const t = useT()
   return [
-    { key: 'core', path: '/', icon: Users, title: t('mod.participants'),
+    { key: 'core', path: '/', icon: Users, title: t('mod.participants'), stage: 'reach',
       tabs: [{ to: '/', label: t('nav.all'), end: true, match: /^\/participant\// }, { to: '/enroll', label: t('nav.enroll') }] },
-    { key: 'delivery', path: '/sessions', icon: CalendarCheck, title: t('mod.sessions'),
-      tabs: [{ to: '/sessions', label: t('nav.sessions'), end: true, match: /^\/sessions\/(?!new$)[^/]+$/ }, { to: '/sessions/new', label: t('nav.logSession') }] },
-    { key: 'education', path: '/assessments', icon: ClipboardList, title: t('mod.assessments'),
-      tabs: [{ to: '/assessments', label: t('nav.rounds'), match: /^\/assessments/ }] },
     ...MORE_MODULES(t),
+    { key: 'delivery', path: '/sessions', icon: CalendarCheck, title: t('mod.sessions'), stage: 'activities',
+      tabs: [{ to: '/sessions', label: t('nav.sessions'), end: true, match: /^\/sessions\/(?!new$)[^/]+$/ }, { to: '/sessions/new', label: t('nav.logSession') }] },
+    CASEWORK(t),
+    { key: 'education', path: '/assessments', icon: ClipboardList, title: t('mod.assessments'), stage: 'outcomes',
+      tabs: [{ to: '/assessments', label: t('nav.rounds'), match: /^\/assessments/ }] },
+    ...OUTCOME_MODULES(t),
     { key: 'admin', path: '/admin', icon: Settings, title: t('mod.admin'), group: 'admin',
       tabs: [{ to: '/admin/access', label: t('adm.modulesAccess'), match: /^\/admin\/?$/ }, { to: '/admin/lists', label: t('adm.lists') }, { to: '/admin/users', label: t('adm.users') },
         { to: '/admin/schools', label: t('adm.moduleSettings'), match: /^\/admin\/(?!access|lists|users)[\w-]+/ }] },
   ]
 }
 
-const inModule = (m: Mod, path: string) => m.path === '/' ? path === '/' || path === '/enroll' || path.startsWith('/participant') : path === m.path || path.startsWith(m.path + '/')
+const inModule = (m: Mod, path: string) => m.path === '/' ? path === '/' || path === '/enroll' || path.startsWith('/participant')
+  : (m.paths ?? [m.path]).some(p => path === p || path.startsWith(p + '/'))
+/** The menu entry is open to the person if any of its parts is. */
+export const modKeys = (m: Mod): ModuleKey[] => m.keys ?? [m.key]
 
 // The menu stays as the person left it (open or icons only), on this browser.
 const SIDEBAR_COOKIE = 'sidebar_state'
@@ -96,7 +109,8 @@ function ModuleMenu({ mods }: { mods: Mod[] }) {
       </SidebarGroupContent>
     </SidebarGroup>
   )
-  return <>{group(mods.filter(m => !m.group), t('nav.modules'))}{group(mods.filter(m => m.group === 'admin'), t('nav.settings'))}</>
+  const stages: Stage[] = ['reach', 'activities', 'outcomes', 'listening']
+  return <>{stages.map(st => <div key={st}>{group(mods.filter(m => !m.group && m.stage === st), t(`nav.stage.${st}`))}</div>)}{group(mods.filter(m => m.group === 'admin'), t('nav.settings'))}</>
 }
 
 export function Layout() {
@@ -111,12 +125,15 @@ function Shell() {
   const headerRef = useHeaderHeight()
   const { access, settled } = useModuleAccess()
   const all = useModules()
-  const mods = all.filter(m => access(m.key) !== 'hidden')
+  const mods = all.filter(m => modKeys(m).some(k => access(k) !== 'hidden'))
+    .map(m => ({ ...m, tabs: m.tabs.filter(x => !x.key || access(x.key) !== 'hidden') }))
   // Roles with no module (funder viewers, until funder reports are built) get a page saying so instead of empty screens.
   const none = settled && mods.length === 0
-  const current = none ? { title: 'Goalkeep IDS', tabs: [] as Tab[] } : all.find(m => inModule(m, pathname)) ?? all[0]
-  // Browser tab: "IDS · <one-word module name>", so open tabs can be told apart.
-  const tabKey = none ? null : (all.find(m => inModule(m, pathname)) ?? all[0])?.key
+  const current = none ? { title: 'Goalkeep IDS', tabs: [] as Tab[] } : mods.find(m => inModule(m, pathname)) ?? all.find(m => inModule(m, pathname)) ?? all[0]
+  // Browser tab: "IDS · <one-word name>", so open tabs can be told apart. In a joined module it names the part (Visits).
+  const curMod = none ? null : (all.find(m => inModule(m, pathname)) ?? all[0])
+  const part = curMod?.keys ? curMod.tabs.find(x => x.key && (pathname === x.to || pathname.startsWith(x.to + '/')))?.key : undefined
+  const tabKey = none ? null : part ?? curMod?.tabKey ?? curMod?.key
   useEffect(() => { document.title = tabKey ? `IDS · ${t('tab.' + tabKey)}` : 'Goalkeep IDS' }, [tabKey, t])
 
   const tab = ({ isActive }: { isActive: boolean }) =>

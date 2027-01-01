@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { EditButton, useReadMode } from '../../components/ReadMode'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../lib/session'
 import { AuditInfo } from '../../components/AuditInfo'
@@ -37,18 +38,22 @@ export function SessionEdit() {
   const ses = useRows<Session>('session', { id: sessionId ?? '' }, { enabled: !isNew })
   const att = useRows<Attendance>('attendance', { session_id: sessionId ?? '' }, { enabled: !isNew })
   const { access, isLoading: accessLoading } = useModuleAccess()
+  const [resets, setResets] = useState(0)
 
   if (setup.isLoading || av.isLoading || ses.isLoading || att.isLoading || accessLoading) return <p>{t('common.loading')}</p>
   if (access('delivery') === 'hidden') return <Notice kind="error">{t('mod.noAccess')}</Notice>
   if (!year || !appUser) return <Notice kind="error">{t('enroll.noYear')}</Notice>
   const session = isNew ? null : ses.data?.[0] ?? null
   if (!isNew && !session) return <Notice kind="error">{t('ses.notFound')}</Notice>
-  return <Editor key={session?.id ?? 'new'} session={session} attendance={att.data ?? []} av={av} setup={setup.data!} canEdit={access('delivery') === 'editable'} />
+  return <Editor key={`${session?.id ?? 'new'}-${resets}`} session={session} attendance={att.data ?? []} av={av} setup={setup.data!} canEdit={access('delivery') === 'editable'} onReset={() => setResets(n => n + 1)} />
 }
 
 type SetupData = NonNullable<ReturnType<typeof useSetup>['data']>
 
-function Editor({ session, attendance, av, setup, canEdit }: { session: Session | null; attendance: Attendance[]; av: ReturnType<typeof useAllowedValues>; setup: SetupData; canEdit: boolean }) {
+function Editor({ session, attendance, av, setup, canEdit: mayEdit, onReset }: { session: Session | null; attendance: Attendance[]; av: ReturnType<typeof useAllowedValues>; setup: SetupData; canEdit: boolean; onReset: () => void }) {
+  // A saved session opens for reading; Edit (or a restored draft) switches to the form. `canEdit` below means "editing now".
+  const rm = useReadMode(!session)
+  const canEdit = mayEdit && rm.editing
   const { appUser } = useSession()
   const client_id = appUser!.client_id
   const t = useT()
@@ -63,8 +68,10 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
 
   const classes = cohorts.filter(c => c.time_period_id === year.id || c.id === session?.cohort_id)
   const classOptions = classes.map(c => ({ value: c.id, label: c.name, hint: sites.find(s => s.id === c.site_id)?.name }))
-  const [draft] = useState(() => canEdit ? readDraft(session?.id) : null)
+  // A draft left unsaved on this device reopens straight into editing.
+  const [draft] = useState(() => mayEdit ? readDraft(session?.id) : null)
   const [restored, setRestored] = useState(!!draft)
+  useEffect(() => { if (draft && !rm.editing) rm.edit() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
   const [touched, setTouched] = useState(!!draft)
   const [form, setForm] = useState<SessionForm>(() => draft?.form ?? ({
     cohort_id: session?.cohort_id ?? params.get('class') ?? '', status: session?.status ?? 'held',
@@ -130,14 +137,14 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
 
   const title = session ? t('ses.editTitle', { cls: cls?.name ?? '', date: fmtDate(form.date) }) : t('ses.newTitle')
   return (
-    <form noValidate onSubmit={submit} className="mx-auto max-w-3xl space-y-4">
+    <form noValidate onSubmit={submit} ref={rm.root as unknown as React.RefObject<HTMLFormElement>} data-readmode={!canEdit ? '' : undefined} className="mx-auto max-w-3xl space-y-4">
       <p><Link to={`/sessions${form.cohort_id ? `?class=${form.cohort_id}` : ''}`} className="text-forest underline-offset-2 hover:underline">{t('ses.back')}</Link></p>
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3"><h1 className="text-2xl font-bold">{title}</h1><EditButton show={mayEdit && !rm.editing} onEdit={rm.edit} /></div>
         <p className="text-ink-soft">{cls ? `${sites.find(s => s.id === cls.site_id)?.name ?? ''} · ${years.find(y => y.id === cls.time_period_id)?.name ?? ''}` : t('ses.pickClass')}</p>
       </div>
       {guard}
-      {readOnly && <Notice>{t('mod.readOnly')}</Notice>}
+      {!mayEdit && <Notice>{t('mod.readOnly')}</Notice>}
       {restored && draft && <Notice>{t('ses.draftRestored', { when: new Date(draft.at).toLocaleString() })} <button type="button" className="ml-1 font-medium underline" onClick={() => { setRestored(false); discardDraft() }}>{t('ses.discardDraft')}</button></Notice>}
 
       <fieldset disabled={readOnly || busy} className="space-y-4">
@@ -212,7 +219,8 @@ function Editor({ session, attendance, av, setup, canEdit }: { session: Session 
       {!readOnly && (
         <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur">
           <Button type="submit" disabled={busy}>{busy ? t('common.saving') : t('ses.save')}</Button>
-          <ButtonLink to="/sessions" variant="quiet">{t('common.cancel')}</ButtonLink>
+          {session ? <Button type="button" variant="quiet" onClick={() => { allow(); writeDraft(session.id, null); onReset() }}>{t('common.cancel')}</Button>
+            : <ButtonLink to="/sessions" variant="quiet">{t('common.cancel')}</ButtonLink>}
         </div>
       )}
     </form>

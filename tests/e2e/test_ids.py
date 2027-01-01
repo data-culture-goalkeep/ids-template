@@ -16,7 +16,7 @@ cur_year = [p for p in F['time_period'] if p['name'] == 'AY 2026-27'][0]['id']
 writes, errs, checks = [], [], []
 def ok(name, cond): checks.append((name, bool(cond))); print(("PASS " if cond else "FAIL ") + name, flush=True)
 
-srv = subprocess.Popen(['npx', 'vite', 'preview', '--outDir', dist, '--port', str(port), '--strictPort'], cwd=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen(['npx', 'vite', 'preview', '--outDir', dist, '--port', str(port), '--strictPort', '--bypass-lock'], cwd=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 import urllib.request
 for _ in range(60):
     try: urllib.request.urlopen(f'http://localhost:{port}/', timeout=1); break
@@ -142,6 +142,8 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(3500); pg.screenshot(path='/tmp/ids_offline_person_hi.png', full_page=True)
         ok('offline: pending count shown', 'सिंक' in pg.locator('[role=status]').first.inner_text())
         # edit offline, then check the change log row
+        ok('read mode: a saved participant opens for reading, with an Edit button', pg.locator('button[data-edit]').count() == 1 and pg.locator('button[type=submit]').count() == 0)
+        pg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         pg.select_option('select[name=status]', 'dropped_out'); pg.fill('input[name=exited_on]', time.strftime('%Y-%m-%d')); pg.fill('input[name=exit_reason]', 'Moved away')
         pg.locator('button[type=submit]').click(); pg.wait_for_timeout(1200)
         print('ALERTS', [a for a in pg.locator('[role=alert]').all_inner_texts()]); pg.screenshot(path='/tmp/ids_offline_edit.png', full_page=True)
