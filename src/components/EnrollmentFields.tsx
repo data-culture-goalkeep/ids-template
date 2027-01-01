@@ -54,7 +54,7 @@ function Form({ defaults, sites, cohorts, yearId, mode, onSubmit, error, av, can
     <form noValidate onSubmit={handleSubmit(submit)} ref={rm.root as unknown as React.RefObject<HTMLFormElement>} data-readmode={reading ? '' : undefined} className="space-y-4">
       {guard}
       {mode === 'edit' && reading && <div className="flex justify-end"><EditButton show={canEdit} onEdit={rm.edit} /></div>}
-      <fieldset disabled={reading} className="contents">
+      <fieldset disabled={reading} className="min-w-0 space-y-4">
       <Section title={t('form.participant')}>
         <Field label={t('f.fullName')} required error={e('full_name')}><Input autoComplete="off" aria-invalid={!!e('full_name')} {...register('full_name')} /></Field>
         <Field label={t('f.externalId')} hint={t('f.externalIdHint')} error={e('external_id')}><Input {...register('external_id')} /></Field>

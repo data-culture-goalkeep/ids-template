@@ -863,7 +863,7 @@ with sync_playwright() as pw:
         pg.locator('main table tbody tr').first.get_by_role('link').click(); pg.wait_for_selector('[role=dialog] h2')
         dlg = pg.get_by_role('dialog')
         ok('read mode: feedback opens for reading', dlg.locator('fieldset[disabled]').count() >= 1 and dlg.get_by_role('button', name='Save changes').count() == 0)
-        pg.screenshot(path='/tmp/mod_read_feedback.png')
+        pg.wait_for_timeout(500); pg.screenshot(path='/tmp/mod_read_feedback.png')
         dlg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         dlg.get_by_role('button', name='Cancel').click(); pg.wait_for_timeout(200)
         ok('read mode: Cancel goes back to reading, panel stays open', dlg.locator('button[data-edit]').count() == 1 and pg.get_by_role('dialog').count() == 1)

@@ -47,12 +47,12 @@ export function Field({ label, error, hint, required, info, amount, children }: 
   const words = amount === undefined || error ? null : amountInWords(amount, lang)
   const below = <>
     {words && <span data-amount-words aria-live="polite" className="mt-1 block text-[13px] font-medium text-forest">{words}</span>}
-    {hint && !error && <span className="mt-1 block text-[13px] text-ink-soft">{hint}</span>}
+    {hint && !error && <span data-hint className="mt-1 block text-[13px] text-ink-soft">{hint}</span>}
     {error && <span role="alert" className="mt-1 block text-[13px] text-alert">{error}</span>}
   </>
   if (!info) return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{label}{required && <span className="text-alert" aria-hidden> *</span>}</span>
+      <span data-field-label className="mb-1 block text-sm font-medium">{label}{required && <span data-req className="text-alert" aria-hidden> *</span>}</span>
       {children}{below}
     </label>
   )
@@ -61,7 +61,7 @@ export function Field({ label, error, hint, required, info, amount, children }: 
   return (
     <div className="block">
       <div className="mb-1 flex items-center gap-1">
-        <label htmlFor={id} id={`${id}-l`} className="text-sm font-medium">{label}{required && <span className="text-alert" aria-hidden> *</span>}</label>
+        <label htmlFor={id} id={`${id}-l`} data-field-label className="text-sm font-medium">{label}{required && <span data-req className="text-alert" aria-hidden> *</span>}</label>
         <InfoTip label={label} text={info} describedBy={`${id}-l`} />
       </div>
       {control}{below}

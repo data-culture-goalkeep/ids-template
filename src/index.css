@@ -73,3 +73,17 @@ header :focus-visible, [data-tone=dark] :focus-visible { outline-color: var(--co
 [data-readmode] fieldset:disabled input::-webkit-calendar-picker-indicator { display: none; }
 [data-readmode] fieldset:disabled input::placeholder, [data-readmode] fieldset:disabled textarea::placeholder { color: transparent; }
 [data-readmode] fieldset:disabled label.opacity-60, [data-readmode] fieldset:disabled .cursor-not-allowed { cursor: default; }
+
+/* Read mode, continued: labels are small and muted, values are the loud part (the data, not the form). Form-only help
+   (hints, required marks, chevrons) is hidden, and fields sit closer together. */
+[data-readmode] [data-field-label] { font-size: 12.5px; font-weight: 600; color: var(--color-ink-soft); letter-spacing: .01em; margin-bottom: 0; }
+[data-readmode] [data-req], [data-readmode] [data-hint] { display: none; }
+[data-readmode] fieldset:disabled :is(input, textarea, select, button[role=combobox]) { font-size: 16px; font-weight: 500; min-height: 0; height: auto; padding-top: 2px; padding-bottom: 2px; }
+[data-readmode] fieldset:disabled svg:is(.lucide-chevron-down, .lucide-chevrons-up-down, .lucide-chevron-up) { display: none; }
+[data-readmode] section .grid { row-gap: 14px; }
+[data-readmode] section > h2 { color: var(--color-forest); margin-bottom: 12px; }
+[data-readmode] fieldset:disabled [data-rm-ph]::placeholder { color: var(--color-ink-soft); -webkit-text-fill-color: var(--color-ink-soft); }
+/* Read mode: a choice group shows only the chosen option, as a compact badge (attendance lists read as one status each). */
+[data-readmode] fieldset:disabled [role=radiogroup] { display: flex !important; flex-wrap: wrap; gap: 6px; }
+[data-readmode] fieldset:disabled [role=radiogroup] > label:not(:has(input:checked)) { display: none; }
+[data-readmode] fieldset:disabled [role=radiogroup] > label { min-height: 0; padding: 3px 10px; font-size: 13.5px; border-radius: 999px; cursor: default; }

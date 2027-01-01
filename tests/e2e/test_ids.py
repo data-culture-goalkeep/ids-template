@@ -142,6 +142,7 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(3500); pg.screenshot(path='/tmp/ids_offline_person_hi.png', full_page=True)
         ok('offline: pending count shown', 'सिंक' in pg.locator('[role=status]').first.inner_text())
         # edit offline, then check the change log row
+        pg.screenshot(path=f'/tmp/ids_read_participant_{mode}.png', full_page=True)
         ok('read mode: a saved participant opens for reading, with an Edit button', pg.locator('button[data-edit]').count() == 1 and pg.locator('button[type=submit]').count() == 0)
         pg.locator('button[data-edit]').click(); pg.wait_for_timeout(200)
         pg.select_option('select[name=status]', 'dropped_out'); pg.fill('input[name=exited_on]', time.strftime('%Y-%m-%d')); pg.fill('input[name=exit_reason]', 'Moved away')
