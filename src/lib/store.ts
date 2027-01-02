@@ -4,6 +4,7 @@ import { useQuery as usePsQuery } from '@powersync/react'
 import { ids } from './supabase'
 import { BOOLEANS, JSONS, OFFLINE, db, safeJson, useHasSynced } from './powersync'
 import { qc } from './queryClient'
+import { fetchAll } from './fetchAll'
 
 /**
  * One way to read and write simple rows that works in both modes, for the Sessions and Assessments modules:
@@ -34,14 +35,13 @@ function useRowsLocal<T>(table: string, where: Where, { order, desc, enabled = t
 function useRowsOnline<T>(table: string, where: Where, { order, desc, enabled = true }: Opts = {}): RowsResult<T> {
   const q = useTanQuery({
     enabled, queryKey: ['rows', table, where, order, desc],
-    queryFn: async () => {
-      let req = ids().from(table).select('*')
+    queryFn: () => fetchAll<T>((from, to) => {
+      let req = ids().from(table).select('*', { count: 'exact' })
       for (const [k, v] of Object.entries(where)) req = v == null ? req.is(k, null) : req.eq(k, v)
       if (order) req = req.order(order, { ascending: !desc })
-      const { data, error } = await req.range(0, 9999)
-      if (error) throw new Error(error.message)
-      return data as T[]
-    },
+      // person_pii is keyed by person_id; every other table by id.
+      return req.order(table === 'person_pii' ? 'person_id' : 'id').range(from, to)
+    }),
   })
   return { data: q.data, isLoading: enabled && q.isPending, error: q.error }
 }

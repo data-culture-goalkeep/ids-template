@@ -282,6 +282,8 @@ export const MODULE_STRINGS = {
   'cas.followUps': { en: "Follow-ups", hi: "फ़ॉलो-अप", ta: "தொடர்நடவடிக்கைகள்", as: "ফল’-আপ" },
   'cas.logFollowUp': { en: "Log a follow-up", hi: "फ़ॉलो-अप दर्ज करें", ta: "தொடர்நடவடிக்கையைப் பதி", as: "ফল’-আপ লিখক" },
   'cas.followUpSaved': { en: "Follow-up saved.", hi: "फ़ॉलो-अप सहेजा गया।", ta: "தொடர்நடவடிக்கை சேமிக்கப்பட்டது.", as: "ফল’-আপ ছেভ কৰা হ’ল।" },
+  'cas.followUpUpdated': { en: "Follow-up updated.", hi: "फ़ॉलो-अप अपडेट किया गया।", ta: "தொடர்நடவடிக்கை புதுப்பிக்கப்பட்டது.", as: "ফল’-আপ আপডেট কৰা হ’ল।" },
+  'cas.editFollowUp': { en: "Edit the follow-up of {date}", hi: "{date} का फ़ॉलो-अप संपादित करें", ta: "{date} தொடர்நடவடிக்கையைத் திருத்து", as: "{date}ৰ ফল’-আপ সম্পাদনা কৰক" },
   'cas.noFollowUps': { en: "No follow-ups yet.", hi: "अभी कोई फ़ॉलो-अप नहीं।", ta: "இன்னும் தொடர்நடவடிக்கை இல்லை.", as: "এতিয়াও কোনো ফল’-আপ নাই।" },
   'cas.notNeeded': { en: "Was due {date}; not needed after closing", hi: "{date} को तय था; केस बंद होने के बाद ज़रूरत नहीं", ta: "{date} அன்று திட்டமிடப்பட்டது; மூடிய பின் தேவையில்லை", as: "{date}ত আছিল; বন্ধ কৰাৰ পিছত প্ৰয়োজন নাই" },
   'cas.dueOverdue': { en: "Due {date}: {n} days overdue", hi: "{date} को तय: {n} दिन की देरी", ta: "{date} அன்று: {n} நாட்கள் தாமதம்", as: "{date}ত আছিল: {n} দিন পলম" },

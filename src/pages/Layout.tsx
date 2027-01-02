@@ -8,6 +8,7 @@ import type { Lang } from '../lib/data'
 import { useT } from '../lib/i18n'
 import { OFFLINE } from '../lib/powersync'
 import { SyncStatus } from '../components/SyncStatus'
+import { NeedsConnection } from '../components/NeedsConnection'
 import { track } from '../lib/analytics'
 import { Select } from '../components/ui'
 import { useModuleAccess, type ModuleKey } from '../lib/modules'
@@ -173,7 +174,7 @@ function Shell() {
             {current.tabs.map(x => { const on = !!x.match?.test(pathname); return <NavLink key={x.to} to={x.to} end={x.end} {...(on ? { 'aria-current': 'page' as const } : {})} className={({ isActive }) => tab({ isActive: isActive || on })}>{x.label}</NavLink> })}
           </nav>
         </header>
-        {OFFLINE && <SyncStatus />}
+        {OFFLINE ? <SyncStatus /> : <NeedsConnection />}
         <div className="mx-auto w-full max-w-5xl px-4 py-6">{none ? <NoModules funder={!!appUser?.roles.includes('funder_viewer')} /> : <UnsavedProvider><Outlet /></UnsavedProvider>}</div>
       </SidebarInset>
     </>

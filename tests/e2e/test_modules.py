@@ -147,6 +147,13 @@ def filt(rows, qs):
         elif v.startswith('eq.'): out = [r for r in out if str(r.get(k)) == v[3:]]
     return out
 
+# Supabase's own limit: never more than 1,000 rows a request, however many are asked for; the total comes in Content-Range.
+MAX_ROWS = 1000
+def paged(route, request, rows, qs):
+    start = int(qs.get('offset', ['0'])[0]); part = rows[start:start + min(int(qs.get('limit', [MAX_ROWS])[0]), MAX_ROWS)]
+    total = len(rows) if 'count=exact' in (request.headers.get('prefer') or '') else '*'
+    return route.fulfill(json=part, headers={'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': f'{start}-{start + len(part) - 1}/{total}'})
+
 def rest(route, request):
     p = urlparse(request.url); path = p.path; qs = parse_qs(p.query)
     single = 'vnd.pgrst.object' in (request.headers.get('accept') or '')
@@ -175,7 +182,7 @@ def rest(route, request):
         rows = [r if r['module'] != 'education' else {**r, 'access': FLAGS['education']} for r in NEW[t]]
         return route.fulfill(json=filt(rows, qs))
     if t == 'enrollment' and qs.get('role', [''])[0] != 'eq.staff': return route.fulfill(json=[e for e in F['enrollment'] if e['time_period_id'] == CUR])
-    if t in NEW: return route.fulfill(json=filt(NEW[t], qs))
+    if t in NEW: return paged(route, request, filt(NEW[t], qs), qs)
     if t in ('allowed_value', 'time_period', 'site', 'cohort', 'program'): return route.fulfill(json=F[t])
     if t == 'enrollment': return route.fulfill(json=[e for e in F['enrollment'] if e['time_period_id'] == CUR])
     return route.fulfill(status=404, json={'message': 'not mocked ' + t})
@@ -521,6 +528,19 @@ with sync_playwright() as pw:
         ok('follow-up: fills in the planned one, books the next, moves case to in progress', kinds == [('PATCH', 'case'), ('PATCH', 'follow_up'), ('POST', 'follow_up')])
         ok('case: status follows the saved case', 'in progress' in pg.locator('section[aria-labelledby=sum-h] dl').inner_text().lower())
         pg.screenshot(path='/tmp/mod_case_detail.png', full_page=True)
+        # Correct a follow-up that was already logged
+        pg.get_by_role('button', name=re.compile('^Edit the follow-up of')).first.click()
+        ok('past follow-up: opens with what was saved, without the next-date field', pg.get_by_label('What happened').input_value() == 'Home visit; agreed on a plan.' and pg.get_by_label('Did you reach them?').input_value() == 'reached' and pg.get_by_label('Next follow-up due').count() == 0)
+        pg.screenshot(path='/tmp/mod_case_edit.png', full_page=True)
+        pg.get_by_label('What happened').fill(''); pg.get_by_role('button', name='Save changes').click(); pg.wait_for_timeout(300)
+        ok('past follow-up: can\'t be saved empty', pg.locator('fieldset [aria-invalid=true]').count() >= 1)
+        pg.get_by_label('What happened').fill('Home visit; mother agreed on a plan.')
+        bodies.clear(); pg.get_by_role('button', name='Save changes').click(); pg.wait_for_selector('text=Follow-up updated.')
+        ok('past follow-up: changes only that entry', [(b_[0], b_[1]) for b_ in bodies] == [('PATCH', 'follow_up')] and bodies[0][2]['outcome'] == 'Home visit; mother agreed on a plan.')
+        pg.wait_for_selector('text=mother agreed on a plan')
+        pg.set_viewport_size({'width': 360, 'height': 780}); pg.get_by_role('button', name=re.compile('^Edit the follow-up of')).first.click(); pg.wait_for_timeout(300)
+        ok('past follow-up phone: no sideways scroll', no_overflow(pg)); pg.screenshot(path='/tmp/mod_case_edit_phone.png', full_page=True)
+        pg.get_by_role('button', name='Cancel').first.click(); pg.set_viewport_size({'width': 1280, 'height': 900})
         pg.get_by_role('button', name='Close case').click(); pg.get_by_role('button', name='Close this case').click(); pg.wait_for_timeout(300)
         ok('close: needs how it ended and a note', pg.locator('text=Choose how the case ended.').count() == 1)
         pg.get_by_label('How it ended').select_option('resolved'); pg.get_by_label('Closing note').fill('Attending regularly again.')
@@ -665,6 +685,16 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(500)
         ok('access: read-only role can view, not save', pg.locator('fieldset').first.get_attribute('disabled') is not None and pg.get_by_role('button', name='Save').count() == 0)
         FLAGS['education'] = 'editable'; ctx.close()
+
+        # More than 1,000 people ahead of the staff: every page of a long table must load (Supabase stops at 1,000 rows a request)
+        keep = NEW['person'], NEW['person_pii']
+        NEW['person'] = [std({'id': u(), 'gender': 'female', 'status': 'active', 'site_id': CLS_SITE, 'attributes': {}, 'external_id': None}) for _ in range(2300)] + NEW['person']
+        NEW['person_pii'] = [std({'id': p_['id'], 'person_id': p_['id'], 'full_name': 'Synthetic', 'phone': None, 'email': None}) for p_ in NEW['person'][:2300]] + NEW['person_pii']
+        ctx, pg = page(1280, 900); pg.goto(base + '/staff'); pg.wait_for_selector('h1', timeout=15000); pg.wait_for_timeout(800)
+        ok('staff: shown when the client has more than 1,000 people', pg.locator('main table tbody tr').count() == 2 and pg.locator('text=Anita Pawar').count() >= 1)
+        ctx.set_offline(True); pg.wait_for_timeout(300)
+        ok('no offline mode: says so when the connection drops', pg.locator('[role=status]', has_text='Offline mode is off on this site').count() == 1)
+        ctx.close(); NEW['person'], NEW['person_pii'] = keep
 
         # Staff & assignments
         ctx, pg = page(1280, 900); pg.goto(base + '/staff'); pg.wait_for_selector('main table tbody tr', timeout=15000)
@@ -978,6 +1008,18 @@ with sync_playwright() as pw:
         q = pg.evaluate("async () => (await window._powersync.getAll('SELECT data FROM ps_crud')).map(r => JSON.parse(r.data).type)")
         ok('offline: retention check queued', q and q[-1] == 'follow_up')
         pg.screenshot(path='/tmp/mod_offline.png', full_page=True)
+        # Every page opens from the device copy with no connection: no endless "Loading…" and no error
+        for path_ in ('/', '/sessions', '/assessments', '/cases', '/cases/new', '/visits', '/visits/new', '/content', '/stock', '/stock/distribute', '/stock/move', '/grants', '/grants/transactions', '/staff', '/staff/new', '/jobs', '/jobs/placements', '/indicators', '/feedback', '/admin', '/enroll'):
+            pg.goto(base + path_)
+            try: pg.wait_for_selector('main h1, main h2', timeout=10000); pg.wait_for_timeout(500)
+            except Exception: pass
+            txt = pg.locator('body').inner_text()
+            good = pg.locator('main h1, main h2').count() > 0 and 'Loading' not in txt and 'Couldn’t load' not in txt
+            if not good: print('OFFLINE', path_, txt[:300].replace('\n', ' | '))
+            ok(f'offline: {path_} opens', good)
+        opts = pg.locator('main select:enabled').evaluate_all("els => els.map(e => [e.labels[0]?.innerText ?? '', e.options.length])")
+        print('OFFLINE dropdowns', opts)
+        ok('offline: dropdowns have their choices', opts and all(n_ > 1 for _, n_ in opts))
         ctx.close()
     b.close()
 srv.terminate()

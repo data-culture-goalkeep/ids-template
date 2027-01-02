@@ -1,6 +1,7 @@
 import { mergeAllowed } from './allowed'
 import { useQuery } from '@tanstack/react-query'
 import { ids } from './supabase'
+import { fetchAll } from './fetchAll'
 import { OFFLINE } from './powersync'
 import { useAllowedValuesLocal, useEnrollmentsLocal, useSetupLocal } from './local'
 
@@ -72,10 +73,10 @@ function useEnrollmentsOnline(clientId: string | undefined, periodId: string | u
   return useQuery({
     enabled: !!clientId && !!periodId,
     queryKey: ['enrollments', clientId, periodId],
-    queryFn: async () => unwrap<EnrollmentRow[]>(await ids().from('enrollment')
-      .select('id, status, stage, grade, enrolled_on, cohort_id, person:person_id(id, external_id, gender, birth_year, site_id, person_pii(full_name))')
+    queryFn: () => fetchAll<EnrollmentRow>((from, to) => ids().from('enrollment')
+      .select('id, status, stage, grade, enrolled_on, cohort_id, person:person_id(id, external_id, gender, birth_year, site_id, person_pii(full_name))', { count: 'exact' })
       .eq('client_id', clientId!).eq('time_period_id', periodId!).eq('role', 'beneficiary')
-      .order('enrolled_on', { ascending: false }).range(0, 4999)),
+      .order('enrolled_on', { ascending: false }).order('id').range(from, to)),
   })
 }
 

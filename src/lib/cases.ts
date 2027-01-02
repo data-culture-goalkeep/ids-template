@@ -13,7 +13,8 @@ export type StaffUser = { id: string; display_name: string; status: string; attr
 export const staffOptions = (users: StaffUser[] | undefined) => (users ?? []).filter(u => u.status === 'active' && !u.attributes?.system)
   .map(u => ({ value: u.id, label: u.display_name })).sort((a, b) => a.label.localeCompare(b.label))
 export type FollowUp = { id: string; case_id: string; person_id: string | null; follow_up_type: string | null; due_on: string | null; done_on: string | null
-  contact_status: string | null; outcome: string | null; created_at: string | null }
+  contact_status: string | null; outcome: string | null
+  created_at: string | null; created_by?: string | null; updated_at?: string | null; last_updated_by?: string | null }
 
 export const isOverdue = (f: FollowUp, today = todayIso()) => !f.done_on && !!f.due_on && f.due_on < today
 export const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000)
@@ -73,6 +74,12 @@ export async function logFollowUp(c: Case, f: FollowUpForm, plannedId: string | 
   if (c.status === 'open') changes.push({ table: 'case', op: 'update', row: { id: c.id, status: 'in_progress' } })
   await saveRows(changes)
   track('follow_up_logged', { contact_status: f.contact_status, planned: !!plannedId, next_booked: !!f.next_due, online: navigator.onLine, offline_mode: OFFLINE })
+}
+
+/** Corrects a follow-up that was already logged. The next planned follow-up is a separate entry, so it isn't touched. */
+export async function updateFollowUp(id: string, f: FollowUpForm) {
+  await saveRows([{ table: 'follow_up', op: 'update', row: { id, done_on: f.done_on, contact_status: f.contact_status, outcome: f.outcome.trim() } }])
+  track('follow_up_updated', { contact_status: f.contact_status, online: navigator.onLine, offline_mode: OFFLINE })
 }
 
 export const updateCase = (c: Case, patch: { risk_level?: string; status?: string; owner_user_id?: string }) =>

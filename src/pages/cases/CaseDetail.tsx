@@ -9,7 +9,7 @@ import { useT } from '../../lib/i18n'
 import { useUnsavedChanges, useUnsavedForm } from '../../lib/unsaved'
 import { todayIso, useRows } from '../../lib/store'
 import { useModuleAccess } from '../../lib/modules'
-import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, staffOptions, updateCase, type Case, type StaffUser, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
+import { closeCase, closeSchema, daysBetween, followUpSchema, isOverdue, logFollowUp, reopenCase, staffOptions, updateCase, updateFollowUp, type Case, type StaffUser, type CloseForm, type FollowUp, type FollowUpForm } from '../../lib/cases'
 import { Lookup } from '../../components/Lookup'
 import { Badge, Button, Field, Input, Notice, Select, Textarea } from '../../components/ui'
 import { AuditInfo } from '../../components/AuditInfo'
@@ -102,8 +102,13 @@ export function CaseDetail({ caseId: given, inPanel }: { caseId?: string; inPane
               return (
                 <li key={f.id} className="relative">
                   <Icon aria-hidden className={`absolute -left-[31px] top-0.5 size-5 rounded-full bg-white ${f.done_on ? 'text-forest' : overdue ? 'text-alert' : 'text-ink-soft'}`} />
-                  {f.done_on ? <>
-                    <p className="text-[14px] text-ink-soft">{fmtDate(f.done_on)} · {av.label('contact_status', f.contact_status)}</p>
+                  {f.done_on && logging === f.id ? (
+                    <FollowUpEditor c={c} plannedId={null} past={f} av={av} onDone={() => done(t('cas.followUpUpdated'))} onCancel={() => setLogging(null)} onFail={fail} />
+                  ) : f.done_on ? <>
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <p className="text-[14px] text-ink-soft">{fmtDate(f.done_on)} · {av.label('contact_status', f.contact_status)}</p>
+                      {canEdit && !closed && <Button variant="link" aria-label={t('cas.editFollowUp', { date: fmtDate(f.done_on) })} onClick={() => setLogging(f.id)}>{t('read.edit')}</Button>}
+                    </div>
                     <p className="whitespace-pre-line">{f.outcome}</p>
                   </> : <>
                     <p className={`text-[15px] ${overdue ? 'font-medium text-alert' : ''}`}>
@@ -144,9 +149,10 @@ function RiskStatus({ c, av, staff, onDone, onCancel, onFail }: { c: Case; av: R
   )
 }
 
-function FollowUpEditor({ c, plannedId, av, onDone, onCancel, onFail }: { c: Case; plannedId: string | null; av: ReturnType<typeof useAllowedValues>; onDone: () => void; onCancel: () => void; onFail: (x: unknown) => void }) {
+/** Logs a follow-up, or corrects one already logged (`past`). */
+function FollowUpEditor({ c, plannedId, past, av, onDone, onCancel, onFail }: { c: Case; plannedId: string | null; past?: FollowUp; av: ReturnType<typeof useAllowedValues>; onDone: () => void; onCancel: () => void; onFail: (x: unknown) => void }) {
   const t = useT()
-  const [f, setF] = useState<FollowUpForm>({ done_on: todayIso(), contact_status: '', outcome: '', next_due: '' })
+  const [f, setF] = useState<FollowUpForm>({ done_on: past?.done_on ?? todayIso(), contact_status: past?.contact_status ?? '', outcome: past?.outcome ?? '', next_due: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const { bind, saved } = useUnsavedForm()
@@ -158,20 +164,21 @@ function FollowUpEditor({ c, plannedId, av, onDone, onCancel, onFail }: { c: Cas
     if (!errs.done_on && c.opened_on && f.done_on < c.opened_on) errs.done_on = 'v.beforeOpened'
     setErrors(errs); if (Object.keys(errs).length) return
     setBusy(true)
-    try { await logFollowUp(c, r.data!, plannedId); saved(); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
+    try { await (past ? updateFollowUp(past.id, r.data!) : logFollowUp(c, r.data!, plannedId)); saved(); onDone() } catch (x) { onFail(x) } finally { setBusy(false) }
   }
   return (
-    <fieldset {...bind} disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={t('cas.logFollowUp')}>
+    <fieldset {...bind} disabled={busy} className="mb-4 grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2" aria-label={past ? t('cas.editFollowUp', { date: fmtDate(past.done_on) }) : t('cas.logFollowUp')}>
       <Field label={t('f.doneOn')} required error={e('done_on')}><Input type="date" aria-invalid={!!e('done_on')} max={todayIso()} value={f.done_on} onChange={ev => set('done_on')(ev.target.value)} /></Field>
       <Field label={t('f.contact')} info={t('info.contact')} required error={e('contact_status')}>
         <Select aria-invalid={!!e('contact_status')} value={f.contact_status} placeholder={t('common.choose')} options={av.options('contact_status')} onChange={ev => set('contact_status')(ev.target.value)} />
       </Field>
       <div className="sm:col-span-2"><Field label={t('f.whatHappened')} required error={e('outcome')}><Textarea aria-invalid={!!e('outcome')} value={f.outcome} onChange={ev => set('outcome')(ev.target.value)} /></Field></div>
-      <Field label={t('f.nextDue')} hint={t('cas.nextDueHint')} error={e('next_due')}><Input type="date" aria-invalid={!!e('next_due')} min={f.done_on} value={f.next_due} onChange={ev => set('next_due')(ev.target.value)} /></Field>
+      {!past && <Field label={t('f.nextDue')} hint={t('cas.nextDueHint')} error={e('next_due')}><Input type="date" aria-invalid={!!e('next_due')} min={f.done_on} value={f.next_due} onChange={ev => set('next_due')(ev.target.value)} /></Field>}
       <div className="flex items-end gap-3">
-        <Button type="button" onClick={save}>{busy ? t('common.saving') : t('cas.saveFollowUp')}</Button>
+        <Button type="button" onClick={save}>{busy ? t('common.saving') : t(past ? 'stf.saveChanges' : 'cas.saveFollowUp')}</Button>
         <Button type="button" variant="quiet" onClick={onCancel}>{t('common.cancel')}</Button>
       </div>
+      {past && <AuditInfo row={past} className="sm:col-span-2" />}
     </fieldset>
   )
 }
